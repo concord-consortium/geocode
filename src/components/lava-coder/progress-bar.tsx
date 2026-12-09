@@ -1,15 +1,21 @@
+import { observer } from "mobx-react";
+import { lavaSimulation } from "../../stores/lava-simulation-store";
+import { uiStore } from "../../stores/ui-store";
+
 import "./progress-bar.scss";
 
-interface ProgressBarProps {
-  pulseCount: number;
-  pulses: number;
-}
-export function ProgressBar({ pulseCount, pulses }: ProgressBarProps) {
-  const style = { width: `${pulseCount / pulses * 100}%` };
+export const ProgressBar = observer(function ProgressBar() {
+  // The lava worker exists only once a lava eruption has passed validation and started running.
+  // It is cleared on reset, so the bar stays (at 100%) after the eruption completes until the next reset.
+  if (!lavaSimulation.lavaWorker) return null;
+
+  const percent = lavaSimulation.pulseCount / uiStore.pulsesPerEruption * 100;
+  const style = { width: `${percent}%` };
   return (
     <div className="progress-bar-area">
       <div className="progress-bar-container">
-        <div className="progress-bar">
+        <div className="progress-bar" role="progressbar" aria-label="Eruption progress"
+            aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}>
           <div className="fill" style={style} />
           <div className="outline" />
           <div className="label">Eruption progress</div>
@@ -17,4 +23,4 @@ export function ProgressBar({ pulseCount, pulses }: ProgressBarProps) {
       </div>
     </div>
   );
-}
+});
