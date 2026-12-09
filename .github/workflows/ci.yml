@@ -85,6 +85,9 @@ jobs:
           CESIUM_ION_ACCESS_TOKEN="${{ secrets.CESIUM_ION_ACCESS_TOKEN }}"
           EOF
       - uses: concord-consortium/s3-deploy-action@v1
+        env:
+          # The production webpack build can exceed Node's default ~2 GB heap.
+          NODE_OPTIONS: --max-old-space-size=4096
         with:
           bucket: models-resources
           prefix: geocode-app
