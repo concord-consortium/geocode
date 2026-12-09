@@ -6,6 +6,7 @@ import CopyButtonIcon from "../../assets/lava-coder/content-copy-icon.png";
 import LatLongIconNoShadow from "../../assets/lava-coder/lat-long-icon-no-shadow.svg";
 import { uiStore } from "../../stores/ui-store";
 import { ILatLong, ILatLongElevation } from "../../types/lava-coder/lava-coder-types";
+import { shouldFlipPopupDown, shouldFlipPopupLeft } from "../../utilities/layout-utils";
 import IconButton from "../buttons/icon-button";
 
 import "./lat-long-popup.scss";
@@ -21,6 +22,10 @@ interface IProps {
 const kWidthWithCopy = 168;
 const kWidthWithoutCopy = 125;
 const kPopupHeight = 42;
+// the popup's rendered height, including its vertical padding
+const kPopupBoxHeight = kPopupHeight + 4;
+// in dynamic mode, how far below the cursor the popup goes when flipped, to clear the pointer
+const kCursorClearance = 26;
 // The vertical offset of the popup from the bottom of the marker
 const kBorderColor = "#3baa1d";
 
@@ -61,9 +66,7 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
 
   // returns false if the point is over the copy button
   const isOverDragArea = useCallback((e: React.PointerEvent<HTMLDivElement> | PointerEvent) => {
-    const popupRect = popupRef.current?.getBoundingClientRect();
-    if (!popupRect) return false;
-    return e.clientX - popupRect.left < kWidthWithoutCopy;
+    return !(e.target instanceof Element && e.target.closest(".copy-button"));
   }, []);
 
   const setLatLongFromScreenPos = useCallback((onSetLatLong?: (latLong: ILatLongElevation) => void) => {
@@ -117,8 +120,11 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
   const elevation = isDynamicOrDragging ? 0 : uiStore.pointElevation; // Elevation is not used in dynamic mode
   if (latitude == null || longitude == null || elevation == null) return null;
 
-  let popupLeft = cursorPos.x - 1;
-  let popupTop = cursorPos.y - kPopupHeight - 4;
+  // position of the point the popup is anchored to
+  let anchorX = cursorPos.x;
+  let anchorY = cursorPos.y;
+  // in dynamic mode, the popup is offset slightly from the cursor
+  const anchorOffset = mode === "dynamic" ? 1 : 0;
 
   if (mode === "static") {
     if (!isDragging.current) {
@@ -127,12 +133,41 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
       screenPos.current = scene?.cartesianToCanvasCoordinates(cartesian);
     }
     if (!screenPos.current) return null;
-    popupLeft = screenPos.current.x;
-    popupTop = screenPos.current.y - kPopupHeight;
+    anchorX = screenPos.current.x;
+    anchorY = screenPos.current.y;
   }
 
+  // Near the right edge of the map, the popup extends to the left of the point instead.
+  // In static mode the popup widens to show the copy button after a drag ends, so the decision
+  // uses that width to keep the popup from flipping when the button appears.
+  const containerWidth = viewer?.container.clientWidth ?? 0;
+  const flipLeft = containerWidth > 0 && shouldFlipPopupLeft({
+    anchorX,
+    popupWidth: mode === "static" ? kWidthWithCopy : kWidthWithoutCopy,
+    containerWidth
+  });
+
+  // Near the top edge of the map, the popup goes below the point instead.
+  const containerHeight = viewer?.container.clientHeight ?? 0;
+  const flipDown = containerHeight > 0 && shouldFlipPopupDown({
+    anchorY,
+    popupHeight: kPopupBoxHeight,
+    containerHeight
+  });
+
+  // In static mode the marker straddles the popup's bottom edge, or its top edge when flipped down.
+  // The popup's box is 4px taller than kPopupHeight, so these offsets put the marker in the same
+  // place relative to the point either way.
+  const popupTop = mode === "static"
+    ? (flipDown ? anchorY + kPopupBoxHeight - kPopupHeight : anchorY - kPopupHeight)
+    : (flipDown ? anchorY + kCursorClearance : anchorY - kPopupBoxHeight);
+
   const popupStyle: React.CSSProperties = {
-    left: popupLeft,
+    // When flipped, position the popup's right edge so that it (and the marker) stays on the
+    // point while the popup's width animates.
+    ...(flipLeft
+      ? { right: containerWidth - anchorX - anchorOffset }
+      : { left: anchorX - anchorOffset }),
     top: popupTop,
     width: isDynamicOrDragging ? kWidthWithoutCopy : kWidthWithCopy,
     height: kPopupHeight
@@ -215,7 +250,7 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
   const imgAlt = isCopied ? "Copied" : "Copy";
 
   return (
-    <div className={clsx("lat-long-popup", { hover, drag })} ref={popupRef} style={popupStyle}
+    <div className={clsx("lat-long-popup", { hover, drag, "flip-left": flipLeft, "flip-down": flipDown })} ref={popupRef} style={popupStyle}
           onPointerOver={handlePointerOver} onPointerOut={handlePointerOut}
           onPointerDown={handlePointerDown} onTransitionEnd={handleTransitionEnd}>
       <div className="latitude label">Lat:</div>
