@@ -4,8 +4,13 @@ export interface ISpan {
   end: number;
 }
 
-function fitsIn(span: ISpan, containerSize: number) {
-  return span.start >= 0 && span.end <= containerSize;
+export function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max);
+}
+
+// how far the span extends outside the container, in total
+function overflow(span: ISpan, containerSize: number) {
+  return Math.max(0, -span.start) + Math.max(0, span.end - containerSize);
 }
 
 interface IAlternatePlacementArgs {
@@ -18,9 +23,9 @@ interface IAlternatePlacementArgs {
 
 /**
  * Chooses between two placements of a box, such as a popup, along one axis. Returns true if the
- * alternate placement should be used: the preferred one extends outside the container and the
- * alternate one fits inside it.
+ * alternate placement should be used because it extends less far outside the container than the
+ * preferred one, e.g. because the preferred one overflows and the alternate one fits.
  */
 export function shouldUseAlternatePlacement({ preferred, alternate, containerSize }: IAlternatePlacementArgs) {
-  return !fitsIn(preferred, containerSize) && fitsIn(alternate, containerSize);
+  return overflow(alternate, containerSize) < overflow(preferred, containerSize);
 }

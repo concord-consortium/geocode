@@ -6,7 +6,7 @@ import CopyButtonIcon from "../../assets/lava-coder/content-copy-icon.png";
 import LatLongIconNoShadow from "../../assets/lava-coder/lat-long-icon-no-shadow.svg";
 import { uiStore } from "../../stores/ui-store";
 import { ILatLong, ILatLongElevation } from "../../types/lava-coder/lava-coder-types";
-import { shouldUseAlternatePlacement } from "../../utilities/layout-utils";
+import { clamp, shouldUseAlternatePlacement } from "../../utilities/layout-utils";
 import IconButton from "../buttons/icon-button";
 
 import "./lat-long-popup.scss";
@@ -207,8 +207,10 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
       const dx = e.clientX - downX;
       const dy = e.clientY - downY;
 
-      screenPos.current.x = initialX + dx;
-      screenPos.current.y = initialY + dy;
+      // keep the point on the map
+      const container = viewer?.container;
+      screenPos.current.x = clamp(initialX + dx, 0, container?.clientWidth ?? Infinity);
+      screenPos.current.y = clamp(initialY + dy, 0, container?.clientHeight ?? Infinity);
       setLatLongFromScreenPos();
     }
 
