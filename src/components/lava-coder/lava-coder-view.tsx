@@ -173,7 +173,7 @@ export const LavaCoderView = observer(function LavaCoderView({ width, height, ma
   return (
     <div className="lava-coder-view" style={containerStyle}>
       <div ref={elt => setLavaCoderElt(elt)} className="lava-coder-simulation" />
-      <ProgressBar pulseCount={lavaSimulation.pulseCount} pulses={uiStore.pulsesPerEruption} />
+      <ProgressBar />
       <div className="lava-overlay-controls-left">
         <div className="compass-heading-indicator">
           <CompassHeading viewer={viewer} />
