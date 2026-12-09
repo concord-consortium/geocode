@@ -56,6 +56,9 @@ jobs:
           # Also turn on the code coverage tasks in cypress itself, these are disabled
           # by default.
           CYPRESS_coverage: true
+          # The coverage-instrumented webpack build can exceed Node's default ~2 GB heap
+          # and crash the dev server before any specs run.
+          NODE_OPTIONS: --max-old-space-size=4096
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v1
         with:
