@@ -6,7 +6,7 @@ import CopyButtonIcon from "../../assets/lava-coder/content-copy-icon.png";
 import LatLongIconNoShadow from "../../assets/lava-coder/lat-long-icon-no-shadow.svg";
 import { uiStore } from "../../stores/ui-store";
 import { ILatLong, ILatLongElevation } from "../../types/lava-coder/lava-coder-types";
-import { shouldFlipPopupDown, shouldFlipPopupLeft } from "../../utilities/layout-utils";
+import { shouldUseAlternatePlacement } from "../../utilities/layout-utils";
 import IconButton from "../buttons/icon-button";
 
 import "./lat-long-popup.scss";
@@ -22,8 +22,10 @@ interface IProps {
 const kWidthWithCopy = 168;
 const kWidthWithoutCopy = 125;
 const kPopupHeight = 42;
-// the popup's rendered height, including its vertical padding
-const kPopupBoxHeight = kPopupHeight + 4;
+// the popup's padding (see lat-long-popup.scss), which adds to its rendered size
+const kPopupPaddingX = 6;
+const kPopupPaddingY = 4;
+const kPopupBoxHeight = kPopupHeight + kPopupPaddingY;
 // in dynamic mode, how far below the cursor the popup goes when flipped, to clear the pointer
 const kCursorClearance = 26;
 // The vertical offset of the popup from the bottom of the marker
@@ -141,26 +143,28 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
   // In static mode the popup widens to show the copy button after a drag ends, so the decision
   // uses that width to keep the popup from flipping when the button appears.
   const containerWidth = viewer?.container.clientWidth ?? 0;
-  const flipLeft = containerWidth > 0 && shouldFlipPopupLeft({
-    anchorX,
-    popupWidth: mode === "static" ? kWidthWithCopy : kWidthWithoutCopy,
-    containerWidth
+  const boxWidth = (mode === "static" ? kWidthWithCopy : kWidthWithoutCopy) + kPopupPaddingX;
+  const rightOfPoint = anchorX - anchorOffset;
+  const leftOfPoint = anchorX + anchorOffset - boxWidth;
+  const flipLeft = containerWidth > 0 && shouldUseAlternatePlacement({
+    preferred: { start: rightOfPoint, end: rightOfPoint + boxWidth },
+    alternate: { start: leftOfPoint, end: leftOfPoint + boxWidth },
+    containerSize: containerWidth
   });
 
   // Near the top edge of the map, the popup goes below the point instead.
-  const containerHeight = viewer?.container.clientHeight ?? 0;
-  const flipDown = containerHeight > 0 && shouldFlipPopupDown({
-    anchorY,
-    popupHeight: kPopupBoxHeight,
-    containerHeight
-  });
-
   // In static mode the marker straddles the popup's bottom edge, or its top edge when flipped down.
-  // The popup's box is 4px taller than kPopupHeight, so these offsets put the marker in the same
-  // place relative to the point either way.
-  const popupTop = mode === "static"
-    ? (flipDown ? anchorY + kPopupBoxHeight - kPopupHeight : anchorY - kPopupHeight)
-    : (flipDown ? anchorY + kCursorClearance : anchorY - kPopupBoxHeight);
+  // The popup's box is taller than kPopupHeight, so these offsets put the marker in the same place
+  // relative to the point either way. In dynamic mode the popup clears the cursor when below it.
+  const containerHeight = viewer?.container.clientHeight ?? 0;
+  const abovePoint = mode === "static" ? anchorY - kPopupHeight : anchorY - kPopupBoxHeight;
+  const belowPoint = mode === "static" ? anchorY + kPopupPaddingY : anchorY + kCursorClearance;
+  const flipDown = containerHeight > 0 && shouldUseAlternatePlacement({
+    preferred: { start: abovePoint, end: abovePoint + kPopupBoxHeight },
+    alternate: { start: belowPoint, end: belowPoint + kPopupBoxHeight },
+    containerSize: containerHeight
+  });
+  const popupTop = flipDown ? belowPoint : abovePoint;
 
   const popupStyle: React.CSSProperties = {
     // When flipped, position the popup's right edge so that it (and the marker) stays on the

@@ -1,39 +1,34 @@
-import { shouldFlipPopupDown, shouldFlipPopupLeft } from "./layout-utils";
+import { shouldUseAlternatePlacement } from "./layout-utils";
 
-describe("shouldFlipPopupLeft", () => {
-  const containerWidth = 1000;
-  const popupWidth = 168;
+describe("shouldUseAlternatePlacement", () => {
+  const containerSize = 1000;
+  // a 174px box to the right (preferred) or left (alternate) of an anchor
+  const right = (anchor: number) => ({ start: anchor, end: anchor + 174 });
+  const left = (anchor: number) => ({ start: anchor - 174, end: anchor });
 
-  it("does not flip when the popup fits to the right of the anchor", () => {
-    expect(shouldFlipPopupLeft({ anchorX: 500, popupWidth, containerWidth })).toBe(false);
-    expect(shouldFlipPopupLeft({ anchorX: containerWidth - popupWidth, popupWidth, containerWidth })).toBe(false);
+  it("keeps the preferred placement when it fits", () => {
+    expect(shouldUseAlternatePlacement({ preferred: right(500), alternate: left(500), containerSize })).toBe(false);
+    expect(shouldUseAlternatePlacement({ preferred: right(826), alternate: left(826), containerSize })).toBe(false);
   });
 
-  it("flips when the popup would overflow the right edge", () => {
-    expect(shouldFlipPopupLeft({ anchorX: containerWidth - popupWidth + 1, popupWidth, containerWidth })).toBe(true);
-    expect(shouldFlipPopupLeft({ anchorX: containerWidth - 1, popupWidth, containerWidth })).toBe(true);
+  it("uses the alternate placement when the preferred one overflows and the alternate fits", () => {
+    expect(shouldUseAlternatePlacement({ preferred: right(827), alternate: left(827), containerSize })).toBe(true);
+    expect(shouldUseAlternatePlacement({ preferred: right(999), alternate: left(999), containerSize })).toBe(true);
   });
 
-  it("does not flip when there is no room on the left either", () => {
-    expect(shouldFlipPopupLeft({ anchorX: 100, popupWidth, containerWidth: 200 })).toBe(false);
-  });
-});
-
-describe("shouldFlipPopupDown", () => {
-  const containerHeight = 800;
-  const popupHeight = 46;
-
-  it("does not flip when the popup fits above the anchor", () => {
-    expect(shouldFlipPopupDown({ anchorY: 400, popupHeight, containerHeight })).toBe(false);
-    expect(shouldFlipPopupDown({ anchorY: popupHeight, popupHeight, containerHeight })).toBe(false);
+  it("keeps the preferred placement when the alternate one doesn't fit either", () => {
+    expect(shouldUseAlternatePlacement({ preferred: right(100), alternate: left(100), containerSize: 200 }))
+      .toBe(false);
   });
 
-  it("flips when the popup would overflow the top edge", () => {
-    expect(shouldFlipPopupDown({ anchorY: popupHeight - 1, popupHeight, containerHeight })).toBe(true);
-    expect(shouldFlipPopupDown({ anchorY: 0, popupHeight, containerHeight })).toBe(true);
-  });
-
-  it("does not flip when there is no room below either", () => {
-    expect(shouldFlipPopupDown({ anchorY: 30, popupHeight, containerHeight: 60 })).toBe(false);
+  it("handles a placement that overflows the start of the container", () => {
+    // a 46px box above (preferred) or 26px below (alternate) an anchor
+    const above = (anchor: number) => ({ start: anchor - 46, end: anchor });
+    const below = (anchor: number) => ({ start: anchor + 26, end: anchor + 72 });
+    expect(shouldUseAlternatePlacement({ preferred: above(46), alternate: below(46), containerSize })).toBe(false);
+    expect(shouldUseAlternatePlacement({ preferred: above(45), alternate: below(45), containerSize })).toBe(true);
+    // the alternate would extend past the end of a short container
+    expect(shouldUseAlternatePlacement({ preferred: above(35), alternate: below(35), containerSize: 100 }))
+      .toBe(false);
   });
 });
