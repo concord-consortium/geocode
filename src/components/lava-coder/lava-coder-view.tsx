@@ -42,7 +42,7 @@ interface IProps {
 
 const round6 = (value: number) => Math.round(value * 1000000) / 1000000;
 
-export const LavaCoderView = observer(function LavaCoderView({ width, height, margin, running }: IProps) {
+export const LavaCoderView = observer(function LavaCoderView_({ width, height, margin, running }: IProps) {
   const {
     showLatLongButton, showRulerButton, verticalExaggeration,
     showMapType, showMapTypeTerrain, showMapTypeLabeledTerrain, showMapTypeStreet, mapType

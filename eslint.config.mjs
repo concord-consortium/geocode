@@ -21,7 +21,7 @@ import pluginCypress from "eslint-plugin-cypress/flat";
 export default typescriptEslint.config(
   {
     name: "ignore dist and node_modules",
-    ignores: ["dist/", "node_modules/", "src/assets", "src/public/", "__mocks__", ".vscode/", "old.*"]
+    ignores: [".github/", "dist/", "node_modules/", "src/assets", "src/public/", "__mocks__", ".vscode/", "old.*"]
   },
   js.configs.recommended,
   tsConfigs.recommended,
