@@ -12,7 +12,7 @@ import typescriptEslint, { configs as tsConfigs } from "typescript-eslint";
 import js from "@eslint/js";
 import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import { flatConfigs as importPluginConfig } from "eslint-plugin-import";
-import pluginCypress from "eslint-plugin-cypress/flat";
+import pluginCypress from "eslint-plugin-cypress";
 
 // This helper `config()` function replaces the basic [] used by
 // eslint normally:
@@ -31,7 +31,16 @@ export default typescriptEslint.config(
   importPluginConfig.recommended,
   importPluginConfig.typescript,
   react.configs.flat?.recommended,
-  reactHooks.configs["recommended-latest"],
+  {
+    // Only the classic hooks rules: the React Compiler rules in the plugin's recommended config
+    // (refs, purity, immutability, etc.) are off until a React 18+ upgrade (see dependencies-notes.md).
+    name: "react hooks",
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn"
+    }
+  },
   {
     name: "browser files",
     files: ["src/**"],
