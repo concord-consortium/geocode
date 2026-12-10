@@ -1,8 +1,10 @@
 {
   "compilerOptions": {
     "outDir": "./dist/",
+    "rootDir": "./src",
     "sourceMap": true,
     "noImplicitAny": true,
+    "strict": false,
     "module": "commonjs",
     "target": "es2018",
     "allowJs": true,
@@ -11,7 +13,11 @@
     "resolveJsonModule": true,
     "experimentalDecorators": true,
     "strictNullChecks": true,
+    "noUncheckedSideEffectImports": false,
     "skipLibCheck": true,
+    "paths": {
+      "react-dat-gui": ["./node_modules/react-dat-gui/dist/index.d.ts"]
+    },
     "types": ["jest"],
     "jsx": "react-jsx",
     "lib": ["dom", "dom.iterable", "es2018"]
