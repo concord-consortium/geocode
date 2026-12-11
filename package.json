@@ -191,7 +191,6 @@
     "react-resize-observer": "^1.1.1",
     "react-syntax-highlighter": "^16.1.2",
     "react-tabs": "^4.3.0",
-    "recharts": "^2.15.4",
     "screenfull": "^6.0.2",
     "semver": "^7.7.1",
     "styled-components": "^5.3.11",
