@@ -3,21 +3,18 @@
 Notes for Claude Code and other coding agents working in this repository. The [README](README.md) has the full
 developer documentation; this file covers what is easy to miss.
 
-## Cesium usage is metered: don't test LavaCoder idly
+## LavaCoder's Bing imagery is metered: test with the Develop map type
 
-LavaCoder's 3D map uses Cesium Ion, and our use of it is limited by a quota. Every load of LavaCoder's map spends
-some of it, whether on a local dev server, a branch deploy or production:
-- Cesium World Terrain loads under every map type.
-- The "Develop" map type's Sentinel-2 imagery comes from Cesium Ion.
-- "Terrain with Labels" (Bing aerial imagery) also comes from Cesium Ion.
-- The plain "Terrain" type's imagery is our own hosted Vivid tiles (see the README's Satellite imagery section).
+LavaCoder's "Terrain with Labels" map type shows Bing aerial imagery through Cesium Ion, and our use of
+that imagery is limited by a quota. The other map types have no such limit:
+- **Develop:** lower-resolution Sentinel-2 imagery, meant for development and testing. Localhost and the
+  `testing` URL parameter start in this type.
+- **Terrain:** the default for deployed builds. It uses Vivid tiles we host ourselves (see the README's
+  Satellite imagery section).
+- **Street:** OpenStreetMap.
 
-- Open LavaCoder in a browser only when a change actually affects Cesium or LavaCoder's map (for example a
-  Cesium upgrade, or changes under `src/hooks/lava-coder`). Don't include it in routine smoke tests.
-- When a check is needed, plan one deliberate pass with as few reloads and map-type switches as possible.
-  Don't load it repeatedly, and don't compare against other deploys out of habit.
-- The Cypress LavaCoder spec is skipped (Cesium can't run in CI), so automated tests don't spend the quota.
-  Keep it that way unless the team decides otherwise.
+When testing LavaCoder, stay in Develop and don't switch to Terrain with Labels unless the change is about
+that map type. If it is, check it in as few loads as possible.
 
 ## Commands
 
