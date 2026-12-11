@@ -88,4 +88,15 @@ $control-label-color: #434343;
       }
     }
   }
+
+  // the popup extends to the left of the point, so the marker is on its right edge
+  &.flip-left .lat-long-icon {
+    left: auto;
+    right: -13px;
+  }
+
+  // the popup is below the point, so the marker is on its top edge
+  &.flip-down .lat-long-icon {
+    top: -13px;
+  }
 }
