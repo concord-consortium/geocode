@@ -89,7 +89,7 @@
   "devDependencies": {
     "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
     "@eslint/js": "^9.39.5",
-    "@simonsmith/cypress-image-snapshot": "^9.1.0",
+    "@simonsmith/cypress-image-snapshot": "^11.0.0",
     "@stylistic/eslint-plugin": "^6.1.0",
     "@svgr/webpack": "^8.1.0",
     "@testing-library/dom": "^10.4.2",
@@ -117,7 +117,7 @@
     "copy-webpack-plugin": "^14.0.0",
     "cross-env": "^10.1.0",
     "css-loader": "^7.1.5",
-    "cypress": "^11.2.0",
+    "cypress": "^16.5.1",
     "cypress-commands": "^3.0.0",
     "dotenv": "^18.0.10",
     "dotenv-webpack": "^10.0.0",

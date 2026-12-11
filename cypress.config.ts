@@ -30,6 +30,9 @@ export default defineConfig({
     "projectId": "97wsoi",
     "viewportWidth": 1000,
     "viewportHeight": 660,
+    // The specs set up the app once in before() and share it across tests, so keep Cypress 11's
+    // behavior of not resetting the page between tests (test isolation became the default in Cypress 12).
+    "testIsolation": false,
 
     setupNodeEvents(on, config) {
       on('before:browser:launch', (browser, launchOptions) => {
