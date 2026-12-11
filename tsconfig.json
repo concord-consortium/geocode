@@ -6,7 +6,7 @@
     "noImplicitAny": true,
     "strict": false,
     "module": "commonjs",
-    "target": "es2018",
+    "target": "es2022",
     "allowJs": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
@@ -20,7 +20,7 @@
     },
     "types": ["jest"],
     "jsx": "react-jsx",
-    "lib": ["dom", "dom.iterable", "es2018"]
+    "lib": ["dom", "dom.iterable", "es2022"]
   },
   "include": [
     "./src/**/*"
