@@ -24,6 +24,7 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |Dependency          |Current     |Latest  |Notes                                                                                     |
 |--------------------|------------|--------|------------------------------------------------------------------------------------------|
 |@pixi/react         |7.1.2       |8.0.1   |Requires pixi.js v8, React 19, and non-trivial migration                                  |
+|blockly             |12.5.1      |13.5.1  |v13 is an accessibility upgrade (keyboard, screen reader) that needs a product decision.  |
 |color               |4.2.3       |5.0.0   |Compilation errors with v5                                                                |
 |js-interpreter      |1.4.6       |6.0.1   |v1.4.6 is deprecated; cypress test failures or compilation errors with newer versions.    |
 |pixi.js             |7.4.3       |8.9.1   |v8 requires non-trivial migration                                                         |
