@@ -5,8 +5,7 @@ import { uiStore } from "./ui-store";
 import { unitStore } from "./unit-store";
 import { applyUrlSettings } from "./url-settings";
 
-// url-query wraps query-string, which is esm-only and so can't be loaded by jest. We stub the two
-// functions that read the url, which also lets each test set up the url parameters it needs.
+// Stub the two functions that read the url, so each test can set up the url parameters it needs.
 jest.mock("../utilities/url-query", () => ({
   queryValue: jest.fn(),
   queryValueBoolean: jest.fn()
