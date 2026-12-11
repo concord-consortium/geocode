@@ -1,4 +1,4 @@
-import { Cartesian2 } from "@cesium/engine";
+import { Cartesian2 } from "@cesium/core";
 import { types } from "mobx-state-tree";
 import { isLocalhost } from "../utilities/js-utils";
 import { queryValueBoolean } from "../utilities/url-query";

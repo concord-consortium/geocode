@@ -1,4 +1,4 @@
-import { Cartesian2 } from "@cesium/engine";
+import { Cartesian2 } from "@cesium/core";
 import { FlagColor } from "../../simulations/lava-coder/lava-constants";
 
 export interface ILatLong {

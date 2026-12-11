@@ -1,6 +1,5 @@
-import {
-  Cartesian2, Cartographic, CesiumWidget, Math as CSMath, ScreenSpaceEventHandler, ScreenSpaceEventType
-} from "@cesium/engine";
+import { Cartesian2, Cartographic, Math as CSMath } from "@cesium/core";
+import { CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useEffect } from "react";
 import { CartographicEventCallback } from "../../types/lava-coder/lava-coder-types";
 

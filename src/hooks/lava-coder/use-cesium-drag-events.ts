@@ -1,4 +1,5 @@
-import { Cartesian2, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
+import { Cartesian2 } from "@cesium/core";
+import { CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useEffect, useRef } from "react";
 import { getCameraState, ICameraState } from "../../utilities/cesium-utils";
 
