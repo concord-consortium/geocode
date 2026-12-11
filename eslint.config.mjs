@@ -206,6 +206,19 @@ export default typescriptEslint.config(
     },
   },
   {
+    name: "node scripts",
+    files: ["scripts/**/*.js", "scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.jest
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off"
+    }
+  },
+  {
     name: "webpack configs",
     files: ["webpack.config.js"],
     languageOptions: {

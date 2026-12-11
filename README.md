@@ -46,6 +46,8 @@ Students change eruption parameters using [Blockly](https://developers.google.co
 If you want to build a local version run `npm build`, it will create the files in the `dist` folder.
 You *do not* need to build to deploy the code, that is automatic.  See more info in the Deployment section below.
 
+After a build, `npm run check:bundle-syntax` fails if any JavaScript in `dist`, including scripts inlined in its HTML, uses syntax newer than ES2022, such as the ES2024 `v` regex flag. CI runs it after every deploy build, before uploading; local builds and the dev-server builds Cypress uses don't. Chrome 103, which many school Chromebooks are stuck on, parses nothing newer, and webpack doesn't transpile dependencies, so this catches a dependency update that would stop GeoCode loading there. It can't catch newer built-ins such as `Object.groupBy()`, or ES2022 features some browsers lack, such as class static blocks before Safari 16.4.
+
 ### Contributing:
 
 * ~~Find a story from the [GeoCode - Pivotal Tracker](https://www.pivotaltracker.com/epic/show/4890571)~~
