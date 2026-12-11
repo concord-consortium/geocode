@@ -44,7 +44,7 @@
   },
   "scripts": {
     "start": "webpack serve",
-    "build": "npm-run-all lint:build clean build:webpack",
+    "build": "npm-run-all lint:build clean build:webpack check:bundle-syntax",
     "build:compile": "tsc --project .",
     "check:bundle-syntax": "node scripts/check-bundle-syntax.mjs",
     "build:top-test": "cross-env DEPLOY_PATH=specific/release/ webpack --mode production --output-path top-test/specific/release && cp top-test/specific/release/index-top.html top-test/",

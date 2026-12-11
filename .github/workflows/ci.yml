@@ -89,8 +89,6 @@ jobs:
           # The production webpack build can exceed Node's default ~2 GB heap.
           NODE_OPTIONS: --max-old-space-size=4096
         with:
-          # fail before uploading if the bundle uses syntax newer than ES2022 (see README)
-          build: npm run build && npm run check:bundle-syntax
           bucket: models-resources
           prefix: geocode-app
           awsAccessKeyId: ${{ secrets.AWS_ACCESS_KEY_ID }}
