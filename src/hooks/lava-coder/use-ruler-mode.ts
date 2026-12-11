@@ -1,6 +1,5 @@
-import {
-  CallbackPositionProperty, CallbackProperty, Cartesian2, Cartesian3, CesiumWidget, Color, Entity
-} from "@cesium/engine";
+import { Cartesian2, Cartesian3, Color } from "@cesium/core";
+import { CallbackPositionProperty, CallbackProperty, CesiumWidget, Entity } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PointIcon from "../../assets/lava-coder/point-icon.asset.svg";
 import PointIconActive from "../../assets/lava-coder/point-icon-active.asset.svg";
@@ -204,11 +203,16 @@ export function useRulerMode({
       return;
     }
 
+    // A point that can't be projected onto the canvas (e.g. it's behind the globe) has no screen position.
+    const canvasPoint1 = viewer.scene.cartesianToCanvasCoordinates(point1);
+    const canvasPoint2 = viewer.scene.cartesianToCanvasCoordinates(point2);
+    if (!canvasPoint1 || !canvasPoint2) {
+      uiStore.setRulerLine(undefined);
+      return;
+    }
+
     uiStore.setRulerLine({
-      points: [
-        viewer.scene.cartesianToCanvasCoordinates(point1),
-        viewer.scene.cartesianToCanvasCoordinates(point2)
-      ],
+      points: [canvasPoint1, canvasPoint2],
       distance: Cartesian3.distance(point1, point2)
     });
   });

@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, Cartographic, CesiumWidget } from "@cesium/engine";
+import { Cartesian2, Cartesian3, Cartographic } from "@cesium/core";
+import { CesiumWidget } from "@cesium/engine";
 import { clsx } from "clsx";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import CopiedButtonIcon from "../../assets/lava-coder/content-copied-icon.png";

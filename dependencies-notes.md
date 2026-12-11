@@ -21,7 +21,6 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 
 |Dependency          |Current     |Latest  |Notes                                                                                     |
 |--------------------|------------|--------|------------------------------------------------------------------------------------------|
-|@cesium/engine      |17.0.0      |26.7.0  |Large API migration across nine majors; deferred to GEOCODE-180.                          |
 |@pixi/react         |7.1.2       |9.0.0   |Requires pixi.js v8, React 19, and non-trivial migration                                  |
 |blockly             |12.5.1      |13.5.1  |v13 is an accessibility upgrade (keyboard, screen reader) that needs a product decision.  |
 |js-interpreter      |1.4.6       |6.0.2   |GeoCode's interpreter bridge uses v1.4's internal value format; v2+ needs it rewritten.    |
@@ -35,6 +34,13 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |react-leaflet       |2.8.0       |5.0.0   |v3 requires non-trivial migration; newer versions require React 18/19.                    |
 |react-tabs          |4.3.0       |6.1.3   |React 18/19                                                                               |
 |styled-components   |5.3.11      |6.7.0   |v6 requires non-trivial migration; maintenance mode (no active development) as of 1/2025. |
+
+## Patched Dependencies
+
+`patch-package` applies the patches in `patches/` on `npm install`. If a patch stops applying after an upgrade, `npm install` reports it; check whether the upgrade fixed the problem before updating or removing the patch.
+
+- **`@cesium/engine`:** clears a terrain tile's cached ground heights when the vertical exaggeration changes. Without it, entities clamped to the ground, such as LavaCoder's flags, keep the heights for the old exaggeration ([CesiumGS/cesium#13260](https://github.com/CesiumGS/cesium/issues/13260), still open). Drop the patch once a Cesium release fixes that issue.
+- **`react-dat-gui`:** fixes the label width of checkbox (`DatBoolean`) controls at 80%, for the authoring menu.
 
 ## Accepted Audit Advisories
 
