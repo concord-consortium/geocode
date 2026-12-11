@@ -24,7 +24,7 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |@cesium/engine      |17.0.0      |26.7.0  |Large API migration across nine majors; deferred to its own story.                        |
 |@pixi/react         |7.1.2       |9.0.0   |Requires pixi.js v8, React 19, and non-trivial migration                                  |
 |blockly             |12.5.1      |13.5.1  |v13 is an accessibility upgrade (keyboard, screen reader) that needs a product decision.  |
-|js-interpreter      |1.4.6       |6.0.2   |v1.4.6 is deprecated; cypress test failures or compilation errors with newer versions.    |
+|js-interpreter      |1.4.6       |6.0.2   |GeoCode's interpreter bridge uses v1.4's internal value format; v2+ needs it rewritten.    |
 |mobx                |6.16.1      |7.1.8   |v7 requires mobx-react 10 (React 18+) and drops legacy decorators (BlocklyController).    |
 |mobx-react          |9.2.2       |10.0.4  |v10 requires React 18+ and mobx 7.                                                        |
 |mobx-state-tree     |7.4.0       |9.0.4   |v8 and later require mobx 7.                                                              |
