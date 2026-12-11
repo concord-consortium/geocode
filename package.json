@@ -12,8 +12,12 @@
       "<rootDir>src/setupTests.ts"
     ],
     "transform": {
-      "^.+\\.tsx?$": "ts-jest"
+      "^.+\\.[jt]sx?$": "ts-jest"
     },
+    "transformIgnorePatterns": [
+      "/comments/ ESM-only modules (https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c) that ts-jest must transform",
+      "/node_modules/(?!(uuid)/)"
+    ],
     "testRegex": "(/__tests__/.*|(\\.|/)(test|spec))\\.(jsx?|tsx?)$",
     "testPathIgnorePatterns": [
       "/node_modules/",
@@ -192,6 +196,6 @@
     "semver": "^7.7.1",
     "styled-components": "^5.3.11",
     "transformation-matrix": "^3.1.0",
-    "uuid": "^11.1.1"
+    "uuid": "^14.0.3"
   }
 }
