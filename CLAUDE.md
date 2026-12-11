@@ -5,10 +5,11 @@ developer documentation; this file covers what is easy to miss.
 
 ## LavaCoder's Bing imagery is metered: test with the Develop map type
 
-LavaCoder's "Terrain with Labels" map type shows Bing aerial imagery through Cesium Ion, and our use of
-that imagery is limited by a quota. The other map types have no such limit:
-- **Develop:** lower-resolution Sentinel-2 imagery, meant for development and testing. Localhost and the
-  `testing` URL parameter start in this type.
+LavaCoder's "Terrain with Labels" map type shows Bing aerial imagery through Cesium Ion. That imagery
+counts against Ion's session quota, and every page load uses a session. The other map types avoid it:
+- **Develop:** lower-resolution Sentinel-2 imagery, meant for development and testing. It counts toward
+  Ion's data-streaming quota (GB transferred), which is much less restrictive than the session quota.
+  Localhost and the `testing` URL parameter start in this type.
 - **Terrain:** the default for deployed builds. It uses Vivid tiles we host ourselves (see the README's
   Satellite imagery section).
 - **Street:** OpenStreetMap.
