@@ -41,8 +41,11 @@ Out of scope, all of which stay in PR #464 or get their own PRs:
   starting an eruption clears the selection.
 - `reset()` clears everything. It already runs at the start of each program run and on the Reset
   button, so history never crosses program runs.
-- Stopping mid-eruption leaves the partial flow on the map, as today. It is never recorded as
-  complete, and it is dropped when the next eruption starts or on reset.
+- Stop halts the program but not the lava worker, so an eruption in progress still finishes and is
+  recorded, as it still finishes today. An eruption that never completes, because the program is
+  run again or reset first, is dropped.
+- Total Area Covered returns to zero when an eruption starts, instead of holding the previous
+  eruption's value until the first frame arrives.
 
 This changes current behavior for any program with two or more eruptions: today the second eruption
 removes the first.
@@ -136,8 +139,8 @@ The worker sends a new grid with each message, so holding the final one is safe.
 the function no longer reads the store and a completed eruption is always colored by its own
 thickness.
 
-The per-pixel work moves into a pure function, `lavaPixels(grid, residual, style)`, which returns
-the RGBA array. `visualizeLava` only puts it on the canvas. This makes the color logic testable in
+The per-pixel work moves into a pure function in its own file, `lavaPixels(grid, residual, style)`
+in `lava-pixels.ts`, which returns the RGBA array. `visualizeLava` only puts it on the canvas. This makes the color logic testable in
 Jest, where there is no canvas.
 
 Background style, as in the prototype: neutral grays that track depth, with a dark outline band so
@@ -148,9 +151,8 @@ overlapping eruptions stay distinguishable. Constants are named for their role
 
 Three effects:
 
-1. **Live eruption** (existing, nearly unchanged). While `currentEruption` is set, or it is
-   incomplete after a stop, draw `lavaElevations` with the existing two-layer swap that avoids
-   flicker.
+1. **Live eruption** (existing, nearly unchanged). While `currentEruption` is set, draw
+   `lavaElevations` with the existing two-layer swap that avoids flicker.
 2. **Completed eruptions** (new). An autorun over `completedEruptions` and `foregroundEruption`
    keeps a `Map<id, { layer, style }>` in a ref and reconciles it: add a layer for a completed
    eruption that has none, replace a layer whose style changed, remove layers for eruptions that
@@ -176,7 +178,7 @@ Jest:
   completed; `both` records one eruption and `vog` records none; a second `beginEruption` drops an
   incomplete one; `foregroundEruption` with and without a selection; selection refused during an
   eruption and for unknown or incomplete ids; `reset()` clears history, footprints and selection.
-- `src/hooks/lava-coder/visualize-lava.test.ts` — `lavaPixels`: empty cells transparent,
+- `src/hooks/lava-coder/lava-pixels.test.ts` — `lavaPixels`: empty cells transparent,
   foreground ramp scaled by `residual`, background grays and outline band.
 
 Manual, in the running app:
