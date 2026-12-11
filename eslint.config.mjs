@@ -215,7 +215,8 @@ export default typescriptEslint.config(
       },
     },
     rules: {
-      "@typescript-eslint/no-require-imports": "off"
+      "@typescript-eslint/no-require-imports": "off",
+      "no-console": "off"
     }
   },
   {
