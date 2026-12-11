@@ -1,5 +1,6 @@
 import {
-  CallbackPositionProperty, CallbackProperty, Cartesian2, Cartesian3, CesiumWidget, Color, Entity
+  CallbackPositionProperty, CallbackProperty, Cartesian2, Cartesian3, CesiumWidget, Color,
+  ColorGeometryInstanceAttribute, Entity, GeometryInstance, PolylineColorAppearance, PolylineGeometry, Primitive
 } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PointIcon from "../../assets/lava-coder/point-icon.asset.svg";
@@ -22,7 +23,7 @@ const kFirstPointId = "rulerFirstPoint";
 const kSecondPointId = "rulerSecondPoint";
 type RulerPointId = typeof kFirstPointId | typeof kSecondPointId;
 const isRulerPointId = (id?: string): id is RulerPointId => id === kFirstPointId || id === kSecondPointId;
-const kConnectingLineId = "rulerConnectingLine";
+const kConnectingLineColor = Color.fromCssColorString("#b263f7");
 
 export function useRulerMode({
   viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor
@@ -35,7 +36,7 @@ export function useRulerMode({
   const secondPointStatic = useRef<Cartesian3 | null>(null);
   const firstPointEntity = useRef<Entity | null>(null);
   const secondPointEntity = useRef<Entity | null>(null);
-  const connectingLineEntity = useRef<Entity | null>(null);
+  const connectingLine = useRef<{ primitive: Primitive, points: [Cartesian3, Cartesian3] } | null>(null);
   const hoverPoint = useRef<RulerPointId | null>(null);
   const dragPoint = useRef<RulerPointId | null>(null);
 
@@ -169,26 +170,53 @@ export function useRulerMode({
     }
   });
 
-  // create/destroy cesium entity for connecting line
+  // Create, rebuild or remove the connecting line. The line runs straight between two points on the
+  // ground, so it passes under any terrain that rises between them. An entity polyline whose positions
+  // can change is drawn without a depth-fail material, so those parts would disappear. Instead the line
+  // is a primitive that draws its hidden parts in the same color, rebuilt whenever an endpoint moves.
   useEffect(() => {
     if (!viewer) return;
 
-    if (getFirstPoint() && getSecondPoint() && !connectingLineEntity.current) {
-      connectingLineEntity.current = viewer.entities.add({
-        id: kConnectingLineId,
-        polyline: {
-          // entity only exists when `getFirstPoint()` and `getSecondPoint()` are defined
-          positions: new CallbackProperty(() => [getFirstPoint()!, getSecondPoint()!], false),
-          width: 3,
-          material: Color.fromCssColorString("#b263f7")
-        }
-      });
+    const point1 = getFirstPoint();
+    const point2 = getSecondPoint();
+    const current = connectingLine.current;
+    if (current && point1 && point2 && point1.equals(current.points[0]) && point2.equals(current.points[1])) {
+      return;
     }
-    else if ((!getFirstPoint() || !getSecondPoint()) && connectingLineEntity.current) {
-      viewer.entities.remove(connectingLineEntity.current);
-      connectingLineEntity.current = null;
+    if (current) {
+      viewer.scene.primitives.remove(current.primitive);
+      connectingLine.current = null;
+    }
+    if (point1 && point2 && !point1.equals(point2)) {
+      const color = ColorGeometryInstanceAttribute.fromColor(kConnectingLineColor);
+      const primitive = new Primitive({
+        geometryInstances: new GeometryInstance({
+          geometry: new PolylineGeometry({
+            positions: [point1, point2],
+            width: 3,
+            vertexFormat: PolylineColorAppearance.VERTEX_FORMAT
+          }),
+          attributes: { color, depthFailColor: color }
+        }),
+        appearance: new PolylineColorAppearance(),
+        depthFailAppearance: new PolylineColorAppearance(),
+        // build the line now rather than in a web worker, so it doesn't flicker as an endpoint moves
+        asynchronous: false
+      });
+      viewer.scene.primitives.add(primitive);
+      connectingLine.current = { primitive, points: [point1.clone(), point2.clone()] };
     }
   });
+
+  // remove the connecting line on unmount or when the viewer changes
+  useEffect(() => {
+    return () => {
+      if (viewer && connectingLine.current && !viewer.isDestroyed()) {
+        viewer.scene.primitives.remove(connectingLine.current.primitive);
+      }
+      connectingLine.current = null;
+    };
+  }, [viewer]);
 
   // camera changes trigger re-renders
   useEffect(() => {
