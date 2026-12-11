@@ -21,7 +21,7 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 
 |Dependency          |Current     |Latest  |Notes                                                                                     |
 |--------------------|------------|--------|------------------------------------------------------------------------------------------|
-|@cesium/engine      |17.0.0      |26.7.0  |Large API migration across nine majors; deferred to its own story.                        |
+|@cesium/engine      |17.0.0      |26.7.0  |Large API migration across nine majors; deferred to GEOCODE-180.                          |
 |@pixi/react         |7.1.2       |9.0.0   |Requires pixi.js v8, React 19, and non-trivial migration                                  |
 |blockly             |12.5.1      |13.5.1  |v13 is an accessibility upgrade (keyboard, screen reader) that needs a product decision.  |
 |js-interpreter      |1.4.6       |6.0.2   |GeoCode's interpreter bridge uses v1.4's internal value format; v2+ needs it rewritten.    |
