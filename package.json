@@ -176,7 +176,7 @@
     "js-interpreter": "^1.4.6",
     "leaflet": "^1.9.4",
     "leaflet-kmz": "^1.1.2",
-    "mathjs": "^12.4.3",
+    "mathjs": "^15.3.0",
     "mobx": "^6.16.1",
     "mobx-react": "^9.2.2",
     "mobx-state-tree": "^7.4.0",
