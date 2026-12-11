@@ -198,12 +198,15 @@ export function useRulerMode({
           }),
           attributes: { color, depthFailColor: color }
         }),
-        appearance: new PolylineColorAppearance(),
-        depthFailAppearance: new PolylineColorAppearance(),
+        // The color is opaque. Left translucent, the line is drawn in a later pass, with jagged edges, and
+        // over the points.
+        appearance: new PolylineColorAppearance({ translucent: false }),
+        depthFailAppearance: new PolylineColorAppearance({ translucent: false }),
         // build the line now rather than in a web worker, so it doesn't flicker as an endpoint moves
         asynchronous: false
       });
-      viewer.scene.primitives.add(primitive);
+      // add it first, so the points (drawn by the entity display) are drawn over it
+      viewer.scene.primitives.add(primitive, 0);
       connectingLine.current = { primitive, points: [point1.clone(), point2.clone()] };
     }
   });
