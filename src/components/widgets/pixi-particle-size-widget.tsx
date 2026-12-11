@@ -1,5 +1,5 @@
 import { Container, PixiComponent } from "@pixi/react";
-import PIXI from "pixi.js";
+import * as PIXI from "pixi.js";
 import { Ipoint } from "../../interfaces";
 
 interface IParticleSizeWidgetProps {
