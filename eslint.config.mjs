@@ -1,7 +1,6 @@
 // @ts-check
 
 import stylisticEslintPlugin from "@stylistic/eslint-plugin";
-import stylisticJs from "@stylistic/eslint-plugin-js";
 import globals from "globals";
 import jest from "eslint-plugin-jest";
 import json from "eslint-plugin-json";
@@ -12,8 +11,8 @@ import tsParser from "@typescript-eslint/parser";
 import typescriptEslint, { configs as tsConfigs } from "typescript-eslint";
 import js from "@eslint/js";
 import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
-import { flatConfigs as importPluginConfig } from "eslint-plugin-import";
-import pluginCypress from "eslint-plugin-cypress/flat";
+import { flatConfigs as importPluginConfig } from "eslint-plugin-import-x";
+import pluginCypress from "eslint-plugin-cypress";
 
 // This helper `config()` function replaces the basic [] used by
 // eslint normally:
@@ -21,7 +20,7 @@ import pluginCypress from "eslint-plugin-cypress/flat";
 export default typescriptEslint.config(
   {
     name: "ignore dist and node_modules",
-    ignores: ["dist/", "node_modules/", "src/assets", "src/public/", "__mocks__", ".vscode/", "old.*"]
+    ignores: [".github/", "dist/", "node_modules/", "src/assets", "src/public/", "__mocks__", ".vscode/", "old.*"]
   },
   js.configs.recommended,
   tsConfigs.recommended,
@@ -32,7 +31,16 @@ export default typescriptEslint.config(
   importPluginConfig.recommended,
   importPluginConfig.typescript,
   react.configs.flat?.recommended,
-  reactHooks.configs["recommended-latest"],
+  {
+    // Only the classic hooks rules: the React Compiler rules in the plugin's recommended config
+    // (refs, purity, immutability, etc.) are off until a React 18+ upgrade (see dependencies-notes.md).
+    name: "react hooks",
+    plugins: { "react-hooks": reactHooks },
+    rules: {
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn"
+    }
+  },
   {
     name: "browser files",
     files: ["src/**"],
@@ -44,7 +52,6 @@ export default typescriptEslint.config(
     name: "general rules",
     plugins: {
       "@stylistic": stylisticEslintPlugin,
-      "@stylistic/js": stylisticJs,
     },
     languageOptions: {
       parser: tsParser,
@@ -58,10 +65,10 @@ export default typescriptEslint.config(
       reportUnusedDisableDirectives: false
     },
     settings: {
-      "import/parsers": {
+      "import-x/parsers": {
         "@typescript-eslint/parser": [".ts", ".tsx"]
       },
-      "import/resolver": {
+      "import-x/resolver": {
         typescript: {
           alwaysTryTypes: true,
           project: "."
@@ -91,11 +98,12 @@ export default typescriptEslint.config(
       "eqeqeq": ["error", "smart"],
       "@eslint-community/eslint-comments/no-unused-disable": "off",   // enabled in eslint.build.config.mjs
       // Note: this has caused slowdowns in large projects
-      "import/no-cycle": "off",
+      "import-x/no-cycle": "off",
+      "import-x/no-named-as-default-member": "off",
       // Note: this has caused problems with overridden or aliased dependencies
       // like the Concord mobx-state-tree override
-      "import/no-extraneous-dependencies": "warn",
-      "import/no-useless-path-segments": "warn",
+      "import-x/no-extraneous-dependencies": "warn",
+      "import-x/no-useless-path-segments": "warn",
       "no-bitwise": "error",
       "no-debugger": "off",
       "no-duplicate-imports": "error",
@@ -196,6 +204,20 @@ export default typescriptEslint.config(
         ...globals.node
       },
     },
+  },
+  {
+    name: "node scripts",
+    files: ["scripts/**/*.js", "scripts/**/*.mjs"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.jest
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-require-imports": "off",
+      "no-console": "off"
+    }
   },
   {
     name: "webpack configs",

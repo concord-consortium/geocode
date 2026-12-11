@@ -1,20 +1,27 @@
 {
   "compilerOptions": {
     "outDir": "./dist/",
+    "rootDir": "./src",
     "sourceMap": true,
     "noImplicitAny": true,
-    "module": "commonjs",
-    "target": "es2018",
+    "strict": false,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "es2022",
     "allowJs": true,
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "experimentalDecorators": true,
     "strictNullChecks": true,
+    "noUncheckedSideEffectImports": false,
     "skipLibCheck": true,
+    "paths": {
+      "react-dat-gui": ["./node_modules/react-dat-gui/dist/index.d.ts"]
+    },
     "types": ["jest"],
     "jsx": "react-jsx",
-    "lib": ["dom", "dom.iterable", "es2018"]
+    "lib": ["dom", "dom.iterable", "es2022"]
   },
   "include": [
     "./src/**/*"

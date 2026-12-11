@@ -11,7 +11,7 @@ interface IProps {
   listenToCameraChange: (callback: () => void) => (() => void);
 }
 
-export const RulerLineLabel = observer(function RulerLineLabel({ viewer, listenToCameraChange }: IProps) {
+export const RulerLineLabel = observer(function RulerLineLabel_({ viewer, listenToCameraChange }: IProps) {
   const labelRef = useRef<HTMLDivElement>(null);
   const { rulerLine } = uiStore;
 

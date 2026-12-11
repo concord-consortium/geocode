@@ -140,8 +140,8 @@ export class HistogramPanel extends BaseComponent<IProps, IState>{
   private renderHistogramTab = (histogramChart: ChartType, i: number) => {
     const {width, height} = this.props;
     const percentComplete = undefined;
-    const data = histogramChart && histogramChart.data;
-    const threshold = histogramChart && histogramChart.threshold ? histogramChart.threshold : 0;
+    const data = histogramChart?.data;
+    const threshold = histogramChart?.threshold ? histogramChart.threshold : 0;
     const thresholdData: ThresholdData = calculateThresholdData(data, threshold);
     const riskLevelType = calculateRisk(thresholdData.greaterThanPercent);
     const riskLevel: RiskLevel | undefined = RiskLevels.find((risk) => risk.type === riskLevelType);

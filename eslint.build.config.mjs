@@ -10,5 +10,12 @@ export default typescriptEslint.config(
       "no-console": ["warn", { allow: ["warn", "error"] }],
       "no-debugger": "error"
     }
+  },
+  {
+    name: "node scripts",
+    files: ["scripts/**/*.js", "scripts/**/*.mjs"],
+    rules: {
+      "no-console": "off"
+    }
   }
 );

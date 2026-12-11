@@ -1,11 +1,5 @@
 import { LavaMapTypes, uiStore } from "./ui-store";
 
-// url-query wraps query-string, which is esm-only and so can't be loaded by jest
-jest.mock("../utilities/url-query", () => ({
-  queryValue: jest.fn(),
-  queryValueBoolean: jest.fn(() => false)
-}));
-
 describe("map types", () => {
   it("offers the self-hosted imagery as Terrain", () => {
     expect(LavaMapTypes).toContain("terrain");
