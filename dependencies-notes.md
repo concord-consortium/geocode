@@ -35,6 +35,13 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |react-tabs          |4.3.0       |6.1.3   |React 18/19                                                                               |
 |styled-components   |5.3.11      |6.7.0   |v6 requires non-trivial migration; maintenance mode (no active development) as of 1/2025. |
 
+## Patched Dependencies
+
+`patch-package` applies the patches in `patches/` on `npm install`. If a patch stops applying after an upgrade, `npm install` reports it; check whether the upgrade fixed the problem before updating or removing the patch.
+
+- **`@cesium/engine`:** clears a terrain tile's cached ground heights when the vertical exaggeration changes. Without it, entities clamped to the ground, such as LavaCoder's flags, keep the heights for the old exaggeration ([CesiumGS/cesium#13260](https://github.com/CesiumGS/cesium/issues/13260), still open). Drop the patch once a Cesium release fixes that issue.
+- **`react-dat-gui`:** fixes the label width of checkbox (`DatBoolean`) controls at 80%, for the authoring menu.
+
 ## Accepted Audit Advisories
 
 Advisories `npm audit` reports that we have decided not to fix, and why.
