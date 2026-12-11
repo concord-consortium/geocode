@@ -24,9 +24,7 @@ that map type. If it is, check it in as few loads as possible.
   `npm run build`, so a failing check stops the upload. ts-loader type-checks during the build.
 - `npx tsc --noEmit -p .` is a quicker type check on its own.
 - `npm test` runs Jest. `npm run test:cypress` runs every Cypress spec in `cypress/e2e` against the
-  local dev server.
-  - The `test:cypress:smoke` and `test:cypress:branch` scripts still point at `cypress/integration`,
-    which no longer exists.
+  local dev server. `test:cypress:smoke` runs just `cypress/e2e/smoke`.
 - Node version: `.nvmrc`.
 
 ## Testing notes
