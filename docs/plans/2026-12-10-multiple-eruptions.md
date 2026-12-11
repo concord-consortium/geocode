@@ -944,11 +944,12 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   const oldLavaLayerRef = useRef<ImageryLayer | null>(null);
   const completedLayersRef = useRef(new Map<number, CompletedEruptionLayer>());
 
-  // Update the display of the eruption in progress
+  // Draw the eruption in progress from the live grid.
   useEffect(() => {
     return autorun(() => {
       const { coveredCells, currentEruption, raster } = lavaSimulation;
 
+      // Requiring currentEruption keeps a change to the lava thickness between eruptions from redrawing the last grid.
       if (!coveredCells || !currentEruption || !lavaElevations || !gridBounds || !raster || !viewer) return;
 
       const oldLayer = oldLavaLayerRef.current;
@@ -964,7 +965,9 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     });
   }, [viewer]);
 
-  // Keep one layer per completed eruption, in the style its role calls for
+  // Keep one layer per completed eruption, in the style its role calls for.
+  // This runs when an eruption starts or completes and when the selection changes.
+  // It must not read coveredCells, or it would run on every simulation frame.
   useEffect(() => {
     if (!viewer) return;
 
@@ -1002,8 +1005,8 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
 
       if (currentEruption) return;
 
-      // The in-progress layers have been replaced by a completed layer. Wait for a new one to load so
-      // the lava doesn't flicker.
+      // The eruption that just completed now has a foreground layer, so its in-progress layers can go.
+      // Wait for the new layer to load so the lava doesn't flicker.
       const inProgressLayers = [lavaLayerRef.current, oldLavaLayerRef.current];
       const removeInProgressLayers = () => {
         inProgressLayers.forEach(layer => layer && viewer.imageryLayers.remove(layer, true));
@@ -1021,7 +1024,9 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     };
   }, [viewer]);
 
-  // Remove the in-progress lava layers when a new simulation starts (indicated by a new worker)
+  // Remove the in-progress lava layers when a new simulation starts (indicated by a new worker).
+  // The effect above may already have removed them; removing a layer twice is safe because
+  // ImageryLayerCollection.remove ignores a layer that is not in the collection.
   useEffect(() => {
     return reaction(
       () => lavaSimulation.lavaWorker,
@@ -1034,6 +1039,8 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   }, [viewer]);
 }
 ```
+
+The comments above each effect capture the points below. Keep them in the code.
 
 How the three effects fit together, so you can reason about a bug:
 
