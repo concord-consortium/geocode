@@ -29,8 +29,14 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |js-interpreter      |1.4.6       |6.0.1   |v1.4.6 is deprecated; cypress test failures or compilation errors with newer versions.    |
 |pixi.js             |7.4.3       |8.9.1   |v8 requires non-trivial migration                                                         |
 |react               |17.0.2      |19.1.0  |React 18/19                                                                               |
-|react-dat-gui       |4.1.1       |4.1.1   |No longer maintained as of May 2022; react-dat-gui-x is a slightly newer fork.            |
+|react-dat-gui       |4.1.1       |4.1.1   |Unmaintained since 2022; its lodash.set advisory is an accepted risk (see below).         |
 |react-dom           |17.0.2      |19.1.0  |React 18/19                                                                               |
 |react-leaflet       |2.8.0       |5.0.0   |v3 requires non-trivial migration; newer versions require React 18/19.                    |
 |react-tabs          |4.3.0       |6.1.0   |React 18/19                                                                               |
 |styled-components   |5.3.11      |6.1.17  |v6 requires non-trivial migration; maintenance mode (no active development) as of 1/2025. |
+
+## Accepted Audit Advisories
+
+Advisories `npm audit` reports that we have decided not to fix, and why.
+
+- **`lodash.set` (high, prototype pollution), via `react-dat-gui`.** `lodash.set` is no longer maintained and has no patched release; the fix exists only in `lodash` itself. The `react-dat-gui-x` fork depends on the same package. GeoCode uses react-dat-gui only in the authoring menu (`src/components/authoring-menu.tsx`), where every path passed to `set` comes from a constant in GeoCode's own code, so an attacker has no way to supply one. Replacing the authoring menu's controls (e.g. with `lil-gui`) would remove it.
