@@ -139,7 +139,7 @@ module.exports = (env, argv) => {
     },
     resolve: {
       alias: {
-        process: "process/browser"
+        process: "process/browser.js"
       },
       extensions: [ '.ts', '.tsx', '.js' ]
     },
@@ -155,7 +155,7 @@ module.exports = (env, argv) => {
         extensions: ['ts', 'tsx', 'js', 'jsx'],
       }),
       new webpack.ProvidePlugin({
-        process: 'process/browser',
+        process: 'process/browser.js',
       }),
       new MiniCssExtractPlugin({
         filename: devMode ? 'assets/[name].css' : 'assets/[name].[chunkhash:8].css',
