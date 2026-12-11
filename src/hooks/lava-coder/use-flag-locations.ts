@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, CesiumWidget, Color, VerticalOrigin } from "@cesium/engine";
+import { Cartesian2, Cartesian3, Color } from "@cesium/core";
+import { CesiumWidget, VerticalOrigin } from "@cesium/engine";
 import { autorun } from "mobx";
 import { useEffect } from "react";
 import { getLocationMarkerSvg } from "../../components/lava-coder/location-markers";
@@ -18,9 +19,15 @@ interface IUseFlagLocationsProps {
 export function useFlagLocations({ getElevation, verticalExaggeration, viewer }: IUseFlagLocationsProps) {
 
   useEffect(() => {
-    return autorun(() => {
+    // Flags are added after an asynchronous elevation lookup, so a run can be superseded (by a later run
+    // or by cleanup) before its lookups resolve. Each run takes a new generation, and a lookup only adds
+    // its flag if its run is still the latest; otherwise both runs would add the same flag ids.
+    let generation = 0;
+
+    const dispose = autorun(() => {
       if (!viewer) return;
 
+      const runGeneration = ++generation;
       const { flagLocations } = lavaSimulation;
 
       // Remove existing flags from the map
@@ -35,6 +42,7 @@ export function useFlagLocations({ getElevation, verticalExaggeration, viewer }:
       flagLocations.forEach(flag => {
         const { color, label = flagLabels[0], latitude, longitude } = flag;
         getElevation(longitude, latitude).then(pinElevation => {
+          if (runGeneration !== generation) return;
           if (pinElevation >= 0) {
             const adjustedHeight = pinElevation * verticalExaggeration;
             const adjustedLocation = Cartesian3.fromDegrees(longitude, latitude, adjustedHeight);
@@ -60,5 +68,10 @@ export function useFlagLocations({ getElevation, verticalExaggeration, viewer }:
         });
       });
     });
+
+    return () => {
+      generation++;
+      dispose();
+    };
   }, [getElevation, verticalExaggeration, viewer]);
 }
