@@ -172,7 +172,7 @@
     "delaunator": "^5.1.0",
     "geojson": "^0.5.0",
     "iframe-phone": "^1.4.0",
-    "js-beautify": "^1.15.4",
+    "js-beautify": "^2.0.3",
     "js-interpreter": "^1.4.6",
     "leaflet": "^1.9.4",
     "leaflet-kmz": "^1.1.2",
