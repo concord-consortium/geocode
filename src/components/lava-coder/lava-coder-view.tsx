@@ -109,6 +109,11 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     handleMouseMove: handleRulerModeMouseMove, toggleRulerMode
   } = useRulerMode({ viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor });
 
+  // the Ruler button is the only way out of Ruler mode, so leave the mode if an author hides it
+  useEffect(() => {
+    if (!showRulerButton && isRulerMode) toggleRulerMode();
+  }, [isRulerMode, showRulerButton, toggleRulerMode]);
+
   const handleMouseMove: CartographicEventCallback = useCallback(({ latitude, longitude, elevation, position }) => {
     let _cursor = "auto";
     if (isLatLongMode && !uiStore.hasLatLongPoint) _cursor = "crosshair";

@@ -1,6 +1,7 @@
 import React from "react";
 import AuthoringMenu from "./authoring-menu";
 import { getAuthorableSettings, IStoreish } from "../stores/stores";
+import { uiStore } from "../stores/ui-store";
 
 // The stores import ES-module-only packages and the seismic station data, which Jest can't load.
 // The menu needs none of them.
@@ -41,5 +42,15 @@ describe("Model options menu", () => {
       const store = (settings as unknown as Record<string, Record<string, unknown>>)[storeName];
       expect(Object.keys(store ?? {})).toContain(propName);
     });
+  });
+});
+
+describe("Model options settings", () => {
+  afterEach(() => uiStore.setTempVerticalExaggeration(undefined));
+
+  it("report the stored vertical exaggeration while the Ruler has set a temporary one", () => {
+    uiStore.loadAuthorSettingsData({ verticalExaggeration: 4 });
+    uiStore.setTempVerticalExaggeration(1);
+    expect(getAuthorableSettings().uiStore.verticalExaggeration).toBe(4);
   });
 });

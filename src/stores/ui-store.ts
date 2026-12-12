@@ -23,7 +23,8 @@ interface ILavaCoderRulerLine {
   distance: number;
 }
 
-const renamedKeys: Record<string, UIAuthorSettingsProps> = {
+// author settings whose stored field has a different name
+export const renamedKeys: Record<string, UIAuthorSettingsProps> = {
   verticalExaggeration: "_verticalExaggeration" as UIAuthorSettingsProps
 };
 
