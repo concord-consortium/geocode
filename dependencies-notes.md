@@ -30,16 +30,21 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |mobx-state-tree     |7.4.0       |9.0.4   |v8 and later require mobx 7.                                                              |
 |pixi.js             |7.4.3       |8.23.0  |v8 requires non-trivial migration                                                         |
 |react               |17.0.2      |19.3.1  |React 18/19                                                                               |
-|react-dat-gui       |4.1.1       |4.1.1   |Unmaintained since 2022; its lodash.set advisory is an accepted risk (see below).         |
+|react-dat-gui       |4.1.1       |4.1.1   |Unmaintained since 2022. Patched to drop its lodash.set dependency (see below).           |
 |react-dom           |17.0.2      |19.3.1  |React 18/19                                                                               |
 |react-leaflet       |2.8.0       |5.0.0   |v3 requires non-trivial migration; newer versions require React 18/19.                    |
 |react-tabs          |4.3.0       |6.1.3   |React 18/19                                                                               |
 |styled-components   |5.3.11      |6.7.0   |v6 requires non-trivial migration; maintenance mode (no active development) as of 1/2025. |
 
+## Patched Dependencies
+
+`patch-package` applies the patches in `patches/` on `npm install`. If a patch stops applying after an upgrade, `npm install` reports it; check whether the upgrade fixed the problem before updating or removing the patch.
+
+- **`react-dat-gui`:** fixes the label width of checkbox (`DatBoolean`) controls at 80%, for the authoring menu. It also replaces the package's one use of `lodash.set`, which has an unfixed high-severity prototype-pollution advisory, with a small function that handles GeoCode's dotted paths and refuses prototype keys. The `overrides` entry in `package.json` then installs `lodash` in place of `lodash.set`, so the vulnerable package isn't installed; nothing imports it.
+
 ## Accepted Audit Advisories
 
 Advisories `npm audit` reports that we have decided not to fix, and why.
 
-- **`lodash.set` (high, prototype pollution), via `react-dat-gui`.** `lodash.set` is no longer maintained and has no patched release; the fix exists only in `lodash` itself. The `react-dat-gui-x` fork depends on the same package. GeoCode uses react-dat-gui only in the authoring menu (`src/components/authoring-menu.tsx`), where every path passed to `set` comes from a constant in GeoCode's own code, so an attacker has no way to supply one. Replacing the authoring menu's controls (e.g. with `lil-gui`) would remove it.
 - **`loader-utils` (critical, prototype pollution) and `json5` (high, prototype pollution), via `dsv-loader`.** `dsv-loader` 2.0.0, its latest release (2022), depends on `loader-utils` 0.2.17, which pulls in `json5` 0.5.1; npm counts both `dsv-loader` and `loader-utils` as critical. No `dsv-loader` release fixes this. It runs only at build time, when webpack turns the CSV data files (the GPS station positions and the Cerro Negro wind data) into modules, so nothing from it reaches the browser, and its inputs are GeoCode's own checked-in files. Loading the GPS data on demand and parsing the wind CSV at runtime (for example with `d3-dsv`, already installed through `d3`) would let us remove it.
 - **`glob` and `minimatch` (moderate), via Jest.** Every Jest 30 release depends on a `glob` older than the patched 14.0.6, through `jest-config` and the coverage chain (`babel-plugin-istanbul`, then `test-exclude`), so npm flags about 16 Jest packages. Pinning Jest to 30.4 doesn't help: its older chain uses `glob` 7, which is also in the affected range. The advisories involve `ignore` patterns, AbortSignal timeouts and pattern-matching DoS while Jest scans the test files on a developer's machine; nothing reaches the browser. They should clear when Jest moves to `glob` 14.
