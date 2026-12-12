@@ -143,6 +143,7 @@ const uiAuthorSettingsProps = tuple(
   "showDemoCharts",
   "showRiskDiamonds",
   "showLatLongButton",
+  "showRulerButton",
   "showMapType",
   "showMapTypeTerrain",
   "showMapTypeLabeledTerrain",

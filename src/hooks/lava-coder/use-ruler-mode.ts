@@ -60,8 +60,9 @@ export function useRulerMode({
       animateToCameraPitch(kMinCameraPitch, 1, true);
     }
     else if (!isRulerMode) {
-      // restore the original pitch and vertical exaggeration
-      animateToCameraPitch(initialRulerModePitch.current ?? kInitialCameraPitch, uiStore.verticalExaggeration, false);
+      // restore the original pitch and the stored vertical exaggeration (the getter still returns
+      // the temporary value until the animation ends)
+      animateToCameraPitch(initialRulerModePitch.current ?? kInitialCameraPitch, uiStore._verticalExaggeration, false);
       initialRulerModePitch.current = null;
       firstPointStatic.current = null;
       secondPointCursor.current = null;
