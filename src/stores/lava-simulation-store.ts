@@ -9,7 +9,7 @@ import {
 import LavaWorker from "../simulations/lava-coder/lava.worker";
 import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
 import VogWorker from "../simulations/lava-coder/vog.worker";
-import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
+import { FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { pointInPolygon } from "../utilities/geometry-utils";
 import { isPointOnIsland } from "../utilities/molasses-utils";
 import { LavaSimulationAuthorSettings, LavaSimulationAuthorSettingsProps } from "./stores";
@@ -21,10 +21,10 @@ import { uiStore } from "./ui-store";
 // this variable should be saved in the MST model.
 export let lavaElevations: number[][] | undefined;
 // The latitude/longitude bounds of the rectangle containing all lava
-export let gridBounds: { east: number, north: number, south: number, west: number } | undefined;
+export let gridBounds: GridBounds | undefined;
 
 export let vogConcentrations: number[][] | undefined;
-export let vogBounds: { east: number, north: number, south: number, west: number } | undefined;
+export let vogBounds: GridBounds | undefined;
 
 function countCoveredCells(_lavaElevations: number[][]) {
   let coveredCells = 0;
