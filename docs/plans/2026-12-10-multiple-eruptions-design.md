@@ -50,8 +50,9 @@ Out of scope, all of which stay in PR #464 or get their own PRs:
 This changes current behavior for any program with two or more eruptions: today the second eruption
 removes the first.
 
-Unchanged: the Total Area Covered box, flag lava-impact checks (`lavaDepthAtPoint`) and the
-progress bar keep reading the live grid, which is the latest eruption.
+The Total Area Covered box reports the foreground eruption, so it follows the selection. Flag
+lava-impact checks (`lavaDepthAtPoint`) and the progress bar are unchanged: they keep reading the
+live grid, which is the latest eruption.
 
 ## Naming
 
@@ -77,6 +78,7 @@ front while a newer one sits behind it, so "previous" would be wrong for the new
 export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,   // 1-based order within the program run
   residual: types.number,       // the color ramp is scaled by this
+  coveredCells: 0,
   complete: false
 });
 
@@ -89,7 +91,9 @@ export const EruptionHistory = types.model("EruptionHistory", {
 Actions: `addEruption`, `removeEruption`, `clear`.
 
 A map keyed by an identifier, with ordering and the completed list as views on the model, follows
-the review of `MultirunTable`. Volume, area and any other table columns are added when the table
+the review of `MultirunTable`. Each eruption holds its own covered-cell count, which replaces the
+store's `coveredCells`; the store's `acresCovered` is computed from the foreground eruption. Volume
+and any other table columns are added when the table
 is built.
 
 ### Store — `src/stores/lava-simulation-store.ts`

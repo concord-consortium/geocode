@@ -17,9 +17,9 @@ import { LavaSimulationAuthorSettings, LavaSimulationAuthorSettingsProps } from 
 import { uiStore } from "./ui-store";
 
 // Saving the lava elevations in the MST model is very slow, so we save it separately.
-// But that means that when this is updated, another observable feature (like coveredCells or pulseCount) needs to be
-// updated to trigger reactions. And if we need to save the lava elevations for save/load or some other purpose,
-// this variable should be saved in the MST model.
+// But that means that when this is updated, another observable feature (like an eruption's coveredCells or pulseCount)
+// needs to be updated to trigger reactions. And if we need to save the lava elevations for save/load or some other
+// purpose, this variable should be saved in the MST model.
 export let lavaElevations: number[][] | undefined;
 // The latitude/longitude bounds of the rectangle containing all lava
 export let gridBounds: GridBounds | undefined;
@@ -53,7 +53,6 @@ export const LavaSimulationStore = types
   .volatile((self) => ({
     paused: false,
     parameterSet: false, // At least one parameter must be set before running the simulation
-    coveredCells: 0,
     voggedCells: 0,
     dataTable: undefined as DataTableType | undefined,
     eruptionHistory: EruptionHistory.create(),
@@ -70,6 +69,9 @@ export const LavaSimulationStore = types
   .views((self) => ({
     get cellArea() {
       return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
+    },
+    get foregroundEruption() {
+      return self.eruptionHistory.latestEruption;
     },
     isPointOnIsland(latitude: number, longitude: number) {
       if (!self.raster) return false;
@@ -120,7 +122,8 @@ export const LavaSimulationStore = types
   }))
   .views((self) => ({
     get acresCovered() {
-      return self.coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+      const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
+      return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
     }
   }))
   .actions((self) => ({
@@ -138,8 +141,6 @@ export const LavaSimulationStore = types
         self.currentEruption = undefined;
         self.eruptionHistory.removeEruption(incompleteEruption.id);
       }
-      // Keeps the overlay from drawing the previous eruption's grid as this one.
-      self.coveredCells = 0;
       self.currentEruption = self.eruptionHistory.addEruption(self.residual);
     },
     clearDataTable() {
@@ -164,7 +165,7 @@ export const LavaSimulationStore = types
       self.currentEruption = undefined;
     },
     countCoveredCells(grid: number[][]) {
-      self.coveredCells = countCoveredCells(grid);
+      self.currentEruption?.setCoveredCells(countCoveredCells(grid));
     },
     countVoggedCells(grid: number[][]) {
       self.voggedCells = countCoveredCells(grid);
@@ -346,7 +347,6 @@ export const LavaSimulationStore = types
       self.clearFlagPositions();
       self.clearDataTable();
       self.clearEruptions();
-      self.coveredCells = 0;
       ++self.resetCount;
     }
   }));

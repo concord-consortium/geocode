@@ -146,6 +146,7 @@ describe("EruptionHistory", () => {
 
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
+    expect(first.coveredCells).toBe(0);
     expect(first.complete).toBe(false);
     expect(second.id).toBe(2);
     expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
@@ -158,6 +159,13 @@ describe("EruptionHistory", () => {
 
     expect(history.getEruption(1)).toBe(first);
     expect(history.getEruption(2)).toBeUndefined();
+  });
+
+  it("records an eruption's covered cells", () => {
+    const first = history.addEruption(5);
+    first.setCoveredCells(12);
+
+    expect(first.coveredCells).toBe(12);
   });
 
   it("lists only completed eruptions", () => {
@@ -202,11 +210,15 @@ import { types } from "mobx-state-tree";
 export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,
   residual: types.number,
+  coveredCells: 0,
   complete: false
 })
 .actions(self => ({
   setComplete() {
     self.complete = true;
+  },
+  setCoveredCells(coveredCells: number) {
+    self.coveredCells = coveredCells;
   }
 }));
 
@@ -255,7 +267,7 @@ export type EruptionHistoryType = typeof EruptionHistory.Type;
 **Step 4: Run the tests to verify they pass**
 
 Run: `npx jest src/models/eruption.test.ts`
-Expected: PASS, 6 tests.
+Expected: PASS, 7 tests.
 
 **Step 5: Commit**
 
@@ -303,9 +315,11 @@ class MockWorker {
 jest.mock("../simulations/lava-coder/lava.worker", () => ({ __esModule: true, default: MockWorker }));
 jest.mock("../simulations/lava-coder/vog.worker", () => ({ __esModule: true, default: MockWorker }));
 
+import { kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
 import { eruptionFootprints, LavaSimulationModelType, LavaSimulationStore } from "./lava-simulation-store";
 import { uiStore } from "./ui-store";
 
+const kCellSize = 60;
 const kGrid = [[1, 1], [1, 0]];
 const kBounds = { east: -155, north: 20, south: 19, west: -156 };
 
@@ -325,7 +339,7 @@ describe("lava simulation store eruptions", () => {
     MockWorker.instances = [];
     eruptionFootprints.clear();
     sim = LavaSimulationStore.create({});
-    sim.setRaster({ header: { cellsize: 60 } } as any);
+    sim.setRaster({ header: { cellsize: kCellSize } } as any);
   });
 
   it("records an eruption when a lava run starts", () => {
@@ -393,13 +407,29 @@ describe("lava simulation store eruptions", () => {
     expect(sim.currentEruption?.id).toBe(1);
   });
 
-  it("zeroes the covered cells when an eruption starts", () => {
+  it("counts covered cells on the eruption that is in progress", () => {
     sim.runSimulation("lava");
     sendLavaGrid(MockWorker.instances[0], true);
-    expect(sim.coveredCells).toBe(3);
+    sim.runSimulation("lava");
+
+    expect(sim.eruptionHistory.getEruption(1)?.coveredCells).toBe(3);
+    expect(sim.currentEruption?.coveredCells).toBe(0);
+
+    sendLavaGrid(MockWorker.instances[1], false, [[1, 0], [0, 0]]);
+    expect(sim.eruptionHistory.getEruption(1)?.coveredCells).toBe(3);
+    expect(sim.currentEruption?.coveredCells).toBe(1);
+  });
+
+  it("reports the area covered by the foreground eruption", () => {
+    const acresPerCell = kCellSize ** 2 / kSquareMetersPerAcre;
+    expect(sim.acresCovered).toBe(0);
 
     sim.runSimulation("lava");
-    expect(sim.coveredCells).toBe(0);
+    sendLavaGrid(MockWorker.instances[0], true);
+    expect(sim.acresCovered).toBeCloseTo(3 * acresPerCell);
+
+    sim.runSimulation("lava");
+    expect(sim.acresCovered).toBe(0);
   });
 
   it("clears eruptions and footprints on reset", () => {
@@ -456,11 +486,35 @@ Below the `vogBounds` declaration, add:
 export const eruptionFootprints = new Map<number, EruptionFootprint>();
 ```
 
-In `.volatile`, after `dataTable`:
+In `.volatile`, remove `coveredCells: 0,`. The count lives on each `Eruption`. Then, after
+`dataTable`:
 
 ```ts
     eruptionHistory: EruptionHistory.create(),
     currentEruption: undefined as EruptionType | undefined,
+```
+
+In the first `.views` block, after `cellArea`, add this. Task 4 extends it to honor a selection.
+
+```ts
+    get foregroundEruption() {
+      return self.eruptionHistory.latestEruption;
+    },
+```
+
+Change `acresCovered` in the second `.views` block to read the foreground eruption:
+
+```ts
+    get acresCovered() {
+      const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
+      return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+    }
+```
+
+Change the body of the `countCoveredCells` action to:
+
+```ts
+      self.currentEruption?.setCoveredCells(countCoveredCells(grid));
 ```
 
 In the first `.actions` block (the one that starts with `addFlagLocation`), add these, keeping the
@@ -473,8 +527,6 @@ block's alphabetical order:
         self.currentEruption = undefined;
         self.eruptionHistory.removeEruption(incompleteEruption.id);
       }
-      // Keeps the overlay from drawing the previous eruption's grid as this one.
-      self.coveredCells = 0;
       self.currentEruption = self.eruptionHistory.addEruption(self.residual);
     },
 ```
@@ -525,21 +577,33 @@ In the lava worker's `updatedGrid` handler, replace `if (complete) completeSim()
 
 Leave the vog worker's `if (complete) completeSim();` alone.
 
-In `reset()`, after `self.clearDataTable();`:
+In `reset()`, replace `self.coveredCells = 0;` with a call after `self.clearDataTable();`:
 
 ```ts
       self.clearEruptions();
 ```
 
+In the comment above `lavaElevations`, change "like coveredCells or pulseCount" to "like an
+eruption's coveredCells or pulseCount" and rewrap it.
+
+The store no longer has `coveredCells`, so update the guard in
+`src/hooks/lava-coder/use-lava-overlay.ts` to keep it compiling. Task 6 replaces the hook.
+
+```ts
+      const { currentEruption, raster } = lavaSimulation;
+
+      if (!currentEruption?.coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
+```
+
 **Step 4: Run the tests to verify they pass**
 
 Run: `npx jest src/stores/lava-simulation-store.test.ts`
-Expected: PASS, 8 tests.
+Expected: PASS, 9 tests.
 
 **Step 5: Commit**
 
 ```bash
-git add src/stores/lava-simulation-store.ts src/stores/lava-simulation-store.test.ts
+git add src/stores/lava-simulation-store.ts src/stores/lava-simulation-store.test.ts src/hooks/lava-coder/use-lava-overlay.ts src/types/lava-coder/lava-coder-types.ts
 git commit -m "GEOCODE-153 Record lava eruptions and their footprints in the store"
 ```
 
@@ -643,7 +707,7 @@ In `.volatile`, after `currentEruption`:
     selectedEruptionId: undefined as number | undefined,
 ```
 
-In the second `.views` block (the one with `acresCovered`), add:
+Replace the `foregroundEruption` view in the first `.views` block with:
 
 ```ts
     get foregroundEruption() {
@@ -651,13 +715,12 @@ In the second `.views` block (the one with `acresCovered`), add:
         ? self.eruptionHistory.getEruption(self.selectedEruptionId)
         : undefined;
       return selectedEruption ?? self.eruptionHistory.latestEruption;
-    }
+    },
 ```
 
 In `beginEruption`, clear the selection before adding the new eruption:
 
 ```ts
-      self.coveredCells = 0;
       self.selectedEruptionId = undefined;
       self.currentEruption = self.eruptionHistory.addEruption(self.residual);
 ```
@@ -686,7 +749,7 @@ Add the action to the same block, in alphabetical order:
 **Step 4: Run the tests to verify they pass**
 
 Run: `npx jest src/stores/lava-simulation-store.test.ts`
-Expected: PASS, 16 tests.
+Expected: PASS, 17 tests.
 
 **Step 5: Commit**
 
@@ -952,10 +1015,10 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   // Draw the eruption in progress from the live grid.
   useEffect(() => {
     return autorun(() => {
-      const { coveredCells, currentEruption, raster } = lavaSimulation;
+      const { currentEruption, raster } = lavaSimulation;
 
       // Requiring currentEruption keeps a change to the lava thickness between eruptions from redrawing the last grid.
-      if (!coveredCells || !currentEruption || !lavaElevations || !gridBounds || !raster || !viewer) return;
+      if (!currentEruption?.coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
 
       const oldLayer = oldLavaLayerRef.current;
       oldLavaLayerRef.current = lavaLayerRef.current;
@@ -972,7 +1035,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
 
   // Keep one layer per completed eruption, in the style its role calls for.
   // This runs when an eruption starts or completes and when the selection changes.
-  // It must not read coveredCells, or it would run on every simulation frame.
+  // It must not read an eruption's coveredCells, or it would run on every simulation frame.
   useEffect(() => {
     if (!viewer) return;
 
@@ -1053,7 +1116,7 @@ How the three effects fit together, so you can reason about a bug:
   before. It now also requires `currentEruption`, so changing the lava thickness between eruptions
   no longer redraws the old grid.
 - The second effect runs when an eruption starts, when one completes, and when the selection
-  changes. It never reads `coveredCells`, so it does not run on every simulation frame.
+  changes. It never reads an eruption's `coveredCells`, so it does not run on every simulation frame.
 - When an eruption completes, the second effect adds its layer in the foreground style and removes
   the two in-progress layers once that layer has loaded.
 - `ImageryLayerCollection.remove` returns `false` for a layer that is no longer in the collection
@@ -1082,7 +1145,7 @@ git commit -m "GEOCODE-153 Keep completed eruptions on the map"
 **Step 1: Run all unit tests, lint and the type check**
 
 Run: `npm test`
-Expected: all suites pass, including the three new ones (6 + 16 + 8 tests).
+Expected: all suites pass, including the three new ones (7 + 17 + 8 tests).
 
 Run: `npm run lint`
 Expected: no errors.

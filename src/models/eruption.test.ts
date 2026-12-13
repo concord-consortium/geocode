@@ -20,6 +20,7 @@ describe("EruptionHistory", () => {
 
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
+    expect(first.coveredCells).toBe(0);
     expect(first.complete).toBe(false);
     expect(second.id).toBe(2);
     expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
@@ -32,6 +33,13 @@ describe("EruptionHistory", () => {
 
     expect(history.getEruption(1)).toBe(first);
     expect(history.getEruption(2)).toBeUndefined();
+  });
+
+  it("records an eruption's covered cells", () => {
+    const first = history.addEruption(5);
+    first.setCoveredCells(12);
+
+    expect(first.coveredCells).toBe(12);
   });
 
   it("lists only completed eruptions", () => {

@@ -3,11 +3,15 @@ import { types } from "mobx-state-tree";
 export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,
   residual: types.number,
+  coveredCells: 0,
   complete: false
 })
 .actions(self => ({
   setComplete() {
     self.complete = true;
+  },
+  setCoveredCells(coveredCells: number) {
+    self.coveredCells = coveredCells;
   }
 }));
 

@@ -21,9 +21,11 @@ class MockWorker {
 jest.mock("../simulations/lava-coder/lava.worker", () => ({ __esModule: true, default: MockWorker }));
 jest.mock("../simulations/lava-coder/vog.worker", () => ({ __esModule: true, default: MockWorker }));
 
+import { kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
 import { eruptionFootprints, LavaSimulationModelType, LavaSimulationStore } from "./lava-simulation-store";
 import { uiStore } from "./ui-store";
 
+const kCellSize = 60;
 const kGrid = [[1, 1], [1, 0]];
 const kBounds = { east: -155, north: 20, south: 19, west: -156 };
 
@@ -43,7 +45,7 @@ describe("lava simulation store eruptions", () => {
     MockWorker.instances = [];
     eruptionFootprints.clear();
     sim = LavaSimulationStore.create({});
-    sim.setRaster({ header: { cellsize: 60 } } as any);
+    sim.setRaster({ header: { cellsize: kCellSize } } as any);
   });
 
   it("records an eruption when a lava run starts", () => {
@@ -111,13 +113,29 @@ describe("lava simulation store eruptions", () => {
     expect(sim.currentEruption?.id).toBe(1);
   });
 
-  it("zeroes the covered cells when an eruption starts", () => {
+  it("counts covered cells on the eruption that is in progress", () => {
     sim.runSimulation("lava");
     sendLavaGrid(MockWorker.instances[0], true);
-    expect(sim.coveredCells).toBe(3);
+    sim.runSimulation("lava");
+
+    expect(sim.eruptionHistory.getEruption(1)?.coveredCells).toBe(3);
+    expect(sim.currentEruption?.coveredCells).toBe(0);
+
+    sendLavaGrid(MockWorker.instances[1], false, [[1, 0], [0, 0]]);
+    expect(sim.eruptionHistory.getEruption(1)?.coveredCells).toBe(3);
+    expect(sim.currentEruption?.coveredCells).toBe(1);
+  });
+
+  it("reports the area covered by the foreground eruption", () => {
+    const acresPerCell = kCellSize ** 2 / kSquareMetersPerAcre;
+    expect(sim.acresCovered).toBe(0);
 
     sim.runSimulation("lava");
-    expect(sim.coveredCells).toBe(0);
+    sendLavaGrid(MockWorker.instances[0], true);
+    expect(sim.acresCovered).toBeCloseTo(3 * acresPerCell);
+
+    sim.runSimulation("lava");
+    expect(sim.acresCovered).toBe(0);
   });
 
   it("clears eruptions and footprints on reset", () => {

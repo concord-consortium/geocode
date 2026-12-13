@@ -13,9 +13,9 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   // Update the lava display
   useEffect(() => {
     return autorun(() => {
-      const { coveredCells, raster } = lavaSimulation;
+      const { currentEruption, raster } = lavaSimulation;
 
-      if (!coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
+      if (!currentEruption?.coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
 
       const oldLayer = oldLavaLayerRef.current;
       oldLavaLayerRef.current = lavaLayerRef.current;
