@@ -21,6 +21,7 @@ describe("EruptionHistory", () => {
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
     expect(first.coveredCells).toBe(0);
+    expect(first.pulseCount).toBe(0);
     expect(first.complete).toBe(false);
     expect(second.id).toBe(2);
     expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
@@ -35,11 +36,13 @@ describe("EruptionHistory", () => {
     expect(history.getEruption(2)).toBeUndefined();
   });
 
-  it("records an eruption's covered cells", () => {
+  it("records an eruption's covered cells and pulse count", () => {
     const first = history.addEruption(5);
     first.setCoveredCells(12);
+    first.setPulseCount(3);
 
     expect(first.coveredCells).toBe(12);
+    expect(first.pulseCount).toBe(3);
   });
 
   it("lists only completed eruptions", () => {

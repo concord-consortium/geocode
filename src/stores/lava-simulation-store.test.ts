@@ -126,6 +126,21 @@ describe("lava simulation store eruptions", () => {
     expect(sim.currentEruption?.coveredCells).toBe(1);
   });
 
+  it("counts pulses on the eruption that is in progress and reports the foreground eruption's", () => {
+    expect(sim.pulseCount).toBe(0);
+
+    sim.runSimulation("lava");
+    sendLavaGrid(MockWorker.instances[0], true);
+    expect(sim.pulseCount).toBe(uiStore.pulsesPerEruption);
+
+    sim.runSimulation("lava");
+    expect(sim.pulseCount).toBe(0);
+
+    sendLavaGrid(MockWorker.instances[1], false);
+    expect(sim.pulseCount).toBe(1);
+    expect(sim.eruptionHistory.getEruption(1)?.pulseCount).toBe(uiStore.pulsesPerEruption);
+  });
+
   it("reports the area covered by the foreground eruption", () => {
     const acresPerCell = kCellSize ** 2 / kSquareMetersPerAcre;
     expect(sim.acresCovered).toBe(0);

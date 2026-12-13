@@ -4,6 +4,7 @@ export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,
   residual: types.number,
   coveredCells: 0,
+  pulseCount: 0,
   complete: false
 })
 .actions(self => ({
@@ -12,6 +13,9 @@ export const Eruption = types.model("Eruption", {
   },
   setCoveredCells(coveredCells: number) {
     self.coveredCells = coveredCells;
+  },
+  setPulseCount(pulseCount: number) {
+    self.pulseCount = pulseCount;
   }
 }));
 

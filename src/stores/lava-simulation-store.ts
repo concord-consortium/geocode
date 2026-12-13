@@ -47,8 +47,7 @@ export const LavaSimulationStore = types
     residual: defaultResidual,
     ventLatitude: defaultVentLatitude,
     ventLongitude: defaultVentLongitude,
-    totalVolume: defaultEruptionVolume,
-    pulseCount: 0
+    totalVolume: defaultEruptionVolume
   })
   .volatile((self) => ({
     paused: false,
@@ -76,9 +75,6 @@ export const LavaSimulationStore = types
     isPointOnIsland(latitude: number, longitude: number) {
       if (!self.raster) return false;
       return isPointOnIsland(latitude, longitude, self.raster);
-    },
-    get isRunning() {
-      return self.lavaWorker != null && self.pulseCount < uiStore.pulsesPerEruption;
     },
     isPointInHazardZone(latitude: number, longitude: number) {
       if (!self.hazardZones) return false;
@@ -124,6 +120,9 @@ export const LavaSimulationStore = types
     get acresCovered() {
       const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
       return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+    },
+    get pulseCount() {
+      return self.foregroundEruption?.pulseCount ?? 0;
     }
   }))
   .actions((self) => ({
@@ -180,9 +179,6 @@ export const LavaSimulationStore = types
     },
     setShowWindPattern(display: boolean) {
       self.showWindPattern = display;
-    },
-    setPulseCount(pulseCount: number) {
-      self.pulseCount = pulseCount;
     },
     setRaster(raster: AsciiRaster) {
       self.raster = raster;
@@ -255,7 +251,6 @@ export const LavaSimulationStore = types
       const runVog = sim === "vog" || sim === "both";
       if (runLava) {
         if (self.lavaWorker) {
-          self.setPulseCount(0);
           self.lavaWorker.terminate();
         }
 
@@ -267,7 +262,7 @@ export const LavaSimulationStore = types
           try {
             const { complete, status } = e.data;
             if (status === "updatedGrid") {
-              self.setPulseCount(e.data.pulseCount);
+              self.currentEruption?.setPulseCount(e.data.pulseCount);
               lavaElevations = e.data.grid;
               gridBounds = e.data.gridBounds;
               self.countCoveredCells(e.data.grid);
@@ -342,7 +337,6 @@ export const LavaSimulationStore = types
       }
       lavaElevations = [];
       vogConcentrations = [];
-      self.setPulseCount(0);
       self.resetDefaults();
       self.clearFlagPositions();
       self.clearDataTable();

@@ -147,6 +147,7 @@ describe("EruptionHistory", () => {
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
     expect(first.coveredCells).toBe(0);
+    expect(first.pulseCount).toBe(0);
     expect(first.complete).toBe(false);
     expect(second.id).toBe(2);
     expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
@@ -161,11 +162,13 @@ describe("EruptionHistory", () => {
     expect(history.getEruption(2)).toBeUndefined();
   });
 
-  it("records an eruption's covered cells", () => {
+  it("records an eruption's covered cells and pulse count", () => {
     const first = history.addEruption(5);
     first.setCoveredCells(12);
+    first.setPulseCount(3);
 
     expect(first.coveredCells).toBe(12);
+    expect(first.pulseCount).toBe(3);
   });
 
   it("lists only completed eruptions", () => {
@@ -211,6 +214,7 @@ export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,
   residual: types.number,
   coveredCells: 0,
+  pulseCount: 0,
   complete: false
 })
 .actions(self => ({
@@ -219,6 +223,9 @@ export const Eruption = types.model("Eruption", {
   },
   setCoveredCells(coveredCells: number) {
     self.coveredCells = coveredCells;
+  },
+  setPulseCount(pulseCount: number) {
+    self.pulseCount = pulseCount;
   }
 }));
 
@@ -420,6 +427,21 @@ describe("lava simulation store eruptions", () => {
     expect(sim.currentEruption?.coveredCells).toBe(1);
   });
 
+  it("counts pulses on the eruption that is in progress and reports the foreground eruption's", () => {
+    expect(sim.pulseCount).toBe(0);
+
+    sim.runSimulation("lava");
+    sendLavaGrid(MockWorker.instances[0], true);
+    expect(sim.pulseCount).toBe(uiStore.pulsesPerEruption);
+
+    sim.runSimulation("lava");
+    expect(sim.pulseCount).toBe(0);
+
+    sendLavaGrid(MockWorker.instances[1], false);
+    expect(sim.pulseCount).toBe(1);
+    expect(sim.eruptionHistory.getEruption(1)?.pulseCount).toBe(uiStore.pulsesPerEruption);
+  });
+
   it("reports the area covered by the foreground eruption", () => {
     const acresPerCell = kCellSize ** 2 / kSquareMetersPerAcre;
     expect(sim.acresCovered).toBe(0);
@@ -486,8 +508,9 @@ Below the `vogBounds` declaration, add:
 export const eruptionFootprints = new Map<number, EruptionFootprint>();
 ```
 
-In `.volatile`, remove `coveredCells: 0,`. The count lives on each `Eruption`. Then, after
-`dataTable`:
+Remove `pulseCount: 0` from the model properties and `coveredCells: 0,` from `.volatile`. Both
+counts live on each `Eruption`. Also remove the `setPulseCount` action and the unused `isRunning`
+view. Then, in `.volatile`, after `dataTable`:
 
 ```ts
     eruptionHistory: EruptionHistory.create(),
@@ -502,14 +525,19 @@ In the first `.views` block, after `cellArea`, add this. Task 4 extends it to ho
     },
 ```
 
-Change `acresCovered` in the second `.views` block to read the foreground eruption:
+Change the second `.views` block to read the foreground eruption:
 
 ```ts
     get acresCovered() {
       const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
       return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+    },
+    get pulseCount() {
+      return self.foregroundEruption?.pulseCount ?? 0;
     }
 ```
+
+The progress bar keeps reading `lavaSimulation.pulseCount`, so it needs no change.
 
 Change the body of the `countCoveredCells` action to:
 
@@ -557,7 +585,6 @@ and creating the new one:
 
 ```ts
         if (self.lavaWorker) {
-          self.setPulseCount(0);
           self.lavaWorker.terminate();
         }
 
@@ -566,7 +593,13 @@ and creating the new one:
         self.lavaWorker = new LavaWorker();
 ```
 
-In the lava worker's `updatedGrid` handler, replace `if (complete) completeSim();` with:
+In the lava worker's `updatedGrid` handler, replace `self.setPulseCount(e.data.pulseCount);` with:
+
+```ts
+              self.currentEruption?.setPulseCount(e.data.pulseCount);
+```
+
+and replace `if (complete) completeSim();` with:
 
 ```ts
               if (complete) {
@@ -577,7 +610,8 @@ In the lava worker's `updatedGrid` handler, replace `if (complete) completeSim()
 
 Leave the vog worker's `if (complete) completeSim();` alone.
 
-In `reset()`, replace `self.coveredCells = 0;` with a call after `self.clearDataTable();`:
+In `reset()`, remove `self.setPulseCount(0);` and `self.coveredCells = 0;`, and add a call after
+`self.clearDataTable();`:
 
 ```ts
       self.clearEruptions();
@@ -598,7 +632,7 @@ The store no longer has `coveredCells`, so update the guard in
 **Step 4: Run the tests to verify they pass**
 
 Run: `npx jest src/stores/lava-simulation-store.test.ts`
-Expected: PASS, 9 tests.
+Expected: PASS, 10 tests.
 
 **Step 5: Commit**
 
@@ -749,7 +783,7 @@ Add the action to the same block, in alphabetical order:
 **Step 4: Run the tests to verify they pass**
 
 Run: `npx jest src/stores/lava-simulation-store.test.ts`
-Expected: PASS, 17 tests.
+Expected: PASS, 18 tests.
 
 **Step 5: Commit**
 
@@ -1145,7 +1179,7 @@ git commit -m "GEOCODE-153 Keep completed eruptions on the map"
 **Step 1: Run all unit tests, lint and the type check**
 
 Run: `npm test`
-Expected: all suites pass, including the three new ones (7 + 17 + 8 tests).
+Expected: all suites pass, including the three new ones (7 + 18 + 8 tests).
 
 Run: `npm run lint`
 Expected: no errors.
