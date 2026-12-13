@@ -2,6 +2,7 @@ import { KmlDataSource, Math as CSMath } from "@cesium/engine";
 import { observable } from "mobx";
 import { types } from "mobx-state-tree";
 import { DataRow, DataTable, DataTableType } from "../models/data-table";
+import { EruptionHistory, EruptionType } from "../models/eruption";
 import {
   defaultEruptionVolume, defaultResidual, defaultShowWindPattern, defaultVentLatitude, defaultVentLongitude,
   flagLabels, kSquareMetersPerAcre, maxFlags
@@ -9,7 +10,7 @@ import {
 import LavaWorker from "../simulations/lava-coder/lava.worker";
 import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
 import VogWorker from "../simulations/lava-coder/vog.worker";
-import { FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
+import { EruptionFootprint, FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { pointInPolygon } from "../utilities/geometry-utils";
 import { isPointOnIsland } from "../utilities/molasses-utils";
 import { LavaSimulationAuthorSettings, LavaSimulationAuthorSettingsProps } from "./stores";
@@ -25,6 +26,9 @@ export let gridBounds: GridBounds | undefined;
 
 export let vogConcentrations: number[][] | undefined;
 export let vogBounds: GridBounds | undefined;
+
+// Kept outside the MST model for the same reason as lavaElevations.
+export const eruptionFootprints = new Map<number, EruptionFootprint>();
 
 function countCoveredCells(_lavaElevations: number[][]) {
   let coveredCells = 0;
@@ -52,6 +56,8 @@ export const LavaSimulationStore = types
     coveredCells: 0,
     voggedCells: 0,
     dataTable: undefined as DataTableType | undefined,
+    eruptionHistory: EruptionHistory.create(),
+    currentEruption: undefined as EruptionType | undefined,
     showWindPattern: defaultShowWindPattern,
     flagLocations: observable.array<FlagLocation>([]),
     raster: null as AsciiRaster | null, // AsciiRaster
@@ -126,11 +132,36 @@ export const LavaSimulationStore = types
     addRowToTable(flag: FlagLocation) {
       self.dataTable?.addRow(DataRow.create({ label: "", ...flag }));
     },
+    beginEruption() {
+      const incompleteEruption = self.currentEruption;
+      if (incompleteEruption) {
+        self.currentEruption = undefined;
+        self.eruptionHistory.removeEruption(incompleteEruption.id);
+      }
+      // Keeps the overlay from drawing the previous eruption's grid as this one.
+      self.coveredCells = 0;
+      self.currentEruption = self.eruptionHistory.addEruption(self.residual);
+    },
     clearDataTable() {
       self.dataTable = undefined;
     },
+    clearEruptions() {
+      self.currentEruption = undefined;
+      self.eruptionHistory.clear();
+      eruptionFootprints.clear();
+    },
     clearFlagPositions() {
       self.flagLocations.clear();
+    },
+    completeEruption() {
+      const eruption = self.currentEruption;
+      if (!eruption) return;
+
+      if (lavaElevations?.length && gridBounds) {
+        eruptionFootprints.set(eruption.id, { grid: lavaElevations, bounds: gridBounds, imageUrls: {} });
+      }
+      eruption.setComplete();
+      self.currentEruption = undefined;
     },
     countCoveredCells(grid: number[][]) {
       self.coveredCells = countCoveredCells(grid);
@@ -227,6 +258,8 @@ export const LavaSimulationStore = types
           self.lavaWorker.terminate();
         }
 
+        self.beginEruption();
+
         self.lavaWorker = new LavaWorker();
         let lastStepTime = Date.now();
         self.lavaWorker.onmessage = (e) => {
@@ -238,7 +271,10 @@ export const LavaSimulationStore = types
               gridBounds = e.data.gridBounds;
               self.countCoveredCells(e.data.grid);
 
-              if (complete) completeSim();
+              if (complete) {
+                self.completeEruption();
+                completeSim();
+              }
             } else if (status === "step") {
               const stepDuration = Date.now() - lastStepTime;
               lastStepTime = Date.now();
@@ -309,6 +345,7 @@ export const LavaSimulationStore = types
       self.resetDefaults();
       self.clearFlagPositions();
       self.clearDataTable();
+      self.clearEruptions();
       self.coveredCells = 0;
       ++self.resetCount;
     }

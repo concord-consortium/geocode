@@ -38,3 +38,9 @@ export interface GridBounds {
 }
 
 export type LavaRenderStyle = "foreground" | "background";
+
+export interface EruptionFootprint {
+  grid: number[][];
+  bounds: GridBounds;
+  imageUrls: Partial<Record<LavaRenderStyle, string>>;
+}

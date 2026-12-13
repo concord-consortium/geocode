@@ -408,7 +408,7 @@ describe("lava simulation store eruptions", () => {
     sim.runSimulation("lava");
     expect(sim.eruptionHistory.orderedEruptions.length).toBe(2);
     expect(sim.currentEruption).toBeDefined();
-    expect(eruptionFootprints.size).toBe(2);
+    expect(eruptionFootprints.size).toBe(1);
 
     sim.reset();
 
@@ -427,19 +427,7 @@ does not exist.
 
 **Step 3: Implement**
 
-All edits are in `src/stores/lava-simulation-store.ts`.
-
-Add the model import below the `data-table` import, and add `LavaRenderStyle` to the types import:
-
-```ts
-import { EruptionHistory, EruptionType } from "../models/eruption";
-```
-
-```ts
-import { FlagLocation, GridBounds, LavaRenderStyle, WindPattern } from "../types/lava-coder/lava-coder-types";
-```
-
-Below the `vogBounds` declaration, add:
+Append to `src/types/lava-coder/lava-coder-types.ts`:
 
 ```ts
 export interface EruptionFootprint {
@@ -447,6 +435,23 @@ export interface EruptionFootprint {
   bounds: GridBounds;
   imageUrls: Partial<Record<LavaRenderStyle, string>>;
 }
+```
+
+The remaining edits are in `src/stores/lava-simulation-store.ts`.
+
+Add the model import below the `data-table` import, and add `EruptionFootprint` to the types import:
+
+```ts
+import { EruptionHistory, EruptionType } from "../models/eruption";
+```
+
+```ts
+import { EruptionFootprint, FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
+```
+
+Below the `vogBounds` declaration, add:
+
+```ts
 // Kept outside the MST model for the same reason as lavaElevations.
 export const eruptionFootprints = new Map<number, EruptionFootprint>();
 ```
