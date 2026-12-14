@@ -9,14 +9,13 @@ LavaCoder's "Terrain with Labels" map type shows Bing aerial imagery through Ces
 counts against Ion's session quota, and every page load uses a session. Every map type also streams
 Cesium World Terrain from Ion, which counts toward Ion's data-streaming quota (GB transferred), a much
 less restrictive limit. Beyond that:
-- **Terrain:** the default for deployed builds, so it's what users see. It uses Vivid tiles we host
-  ourselves (see the README's Satellite imagery section), so it adds no Ion use.
+- **Terrain:** the default, and what users see. It uses Vivid tiles we host ourselves (see the README's
+  Satellite imagery section), so it adds no Ion use.
 - **Develop:** lower-resolution Sentinel-2 imagery, also streamed from Ion, so it adds to the
-  data-streaming quota. Localhost and the `testing` URL parameter start in this type.
+  data-streaming quota. Authors can choose it, but the map-type button skips it.
 - **Street:** OpenStreetMap.
 
-When testing LavaCoder, use Terrain: from Develop, one click of the map-type button switches to it (the
-next click goes to Terrain with Labels). Don't switch to Terrain with Labels unless the change is about
+When testing LavaCoder, stay in Terrain. Don't switch to Terrain with Labels unless the change is about
 that map type. If it is, check it in as few loads as possible.
 
 ## Commands
