@@ -168,7 +168,12 @@ Three effects:
    is cleared.
 
 When an eruption completes, effect 2 adds its stored footprint in the foreground style and the
-live layers from effect 1 are removed after it, so the handoff does not flicker.
+live layers from effect 1 are removed once the terrain has loaded it, so the handoff does not
+flicker. A layer whose style changed is replaced the same way.
+
+Layers are created ready (a synchronous `SingleTileImageryProvider`) and are removed without being
+destroyed. Cesium only partly removes a layer that became ready after it was added, and throws
+while rendering if a layer is destroyed while its imagery is still loading.
 
 Reconciling instead of the prototype's remove-all-and-rebuild means a new eruption or a selection
 change touches one or two layers, not all of them. Review points applied: bail at the top when

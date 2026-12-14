@@ -1033,12 +1033,15 @@ interface CompletedEruptionLayer {
   style: LavaRenderStyle;
 }
 
-function createLavaLayer(url: string, bounds: GridBounds) {
-  return ImageryLayer.fromProviderAsync(
-    SingleTileImageryProvider.fromUrl(url, {
-      rectangle: Rectangle.fromDegrees(bounds.west, bounds.south, bounds.east, bounds.north)
-    })
-  );
+// The provider is created synchronously so the layer is ready when it is added. Cesium only partly removes a layer that
+// became ready after it was added, which leaves its image on the terrain.
+function createLavaLayer(url: string, grid: number[][], bounds: GridBounds) {
+  return new ImageryLayer(new SingleTileImageryProvider({
+    url,
+    tileWidth: grid[0].length,
+    tileHeight: grid.length,
+    rectangle: Rectangle.fromDegrees(bounds.west, bounds.south, bounds.east, bounds.north)
+  }));
 }
 
 // Layers are removed without being destroyed. Cesium throws while rendering if a layer is destroyed while its imagery
@@ -1066,7 +1069,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
       oldLavaLayerRef.current = lavaLayerRef.current;
 
       const url = visualizeLava(lavaElevations, currentEruption.residual);
-      lavaLayerRef.current = createLavaLayer(url, gridBounds);
+      lavaLayerRef.current = createLavaLayer(url, lavaElevations, gridBounds);
 
       viewer.imageryLayers.add(lavaLayerRef.current);
       removeLavaLayer(viewer, oldLayer);
@@ -1080,8 +1083,22 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     if (!viewer) return;
 
     const completedLayers = completedLayersRef.current;
+    const stopWaitingToRemove = new Set<() => void>();
+
+    // Replaced layers stay until the terrain has loaded their replacements, so the lava doesn't flicker.
+    const removeOnceReplacementsLoad = (replacedLayers: (ImageryLayer | null)[]) => {
+      const stopWaiting = viewer.scene.globe.tileLoadProgressEvent.addEventListener((loadQueueLength: number) => {
+        if (loadQueueLength > 0) return;
+        stopWaiting();
+        stopWaitingToRemove.delete(stopWaiting);
+        replacedLayers.forEach(layer => removeLavaLayer(viewer, layer));
+      });
+      stopWaitingToRemove.add(stopWaiting);
+    };
+
     const dispose = autorun(() => {
       const { currentEruption, eruptionHistory, foregroundEruption } = lavaSimulation;
+      const replacedLayers: (ImageryLayer | null)[] = [];
 
       // Determine the style for each completed eruption.
       const styles = new Map<number, LavaRenderStyle>();
@@ -1089,15 +1106,21 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
         styles.set(eruption.id, eruption === foregroundEruption ? "foreground" : "background");
       });
 
-      // Remove old layers with styles that don't match.
+      // Stop tracking old layers with styles that don't match. Layers of eruptions that are gone are removed now.
       completedLayers.forEach(({ layer, style }, id) => {
-        if (styles.get(id) === style) return;
-        removeLavaLayer(viewer, layer);
+        const newStyle = styles.get(id);
+        if (newStyle === style) return;
+
         completedLayers.delete(id);
+        if (newStyle) {
+          replacedLayers.push(layer);
+        } else {
+          removeLavaLayer(viewer, layer);
+        }
       });
 
       // Add layers for completed eruptions not showing a layer with the correct style.
-      let newForegroundLayer: ImageryLayer | undefined;
+      let layerAdded = false;
       eruptionHistory.completedEruptions.forEach(eruption => {
         const footprint = eruptionFootprints.get(eruption.id);
         const style = styles.get(eruption.id);
@@ -1105,32 +1128,28 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
 
         const url = footprint.imageUrls[style] ?? visualizeLava(footprint.grid, eruption.residual, style);
         footprint.imageUrls[style] = url;
-        const layer = createLavaLayer(url, footprint.bounds);
+        const layer = createLavaLayer(url, footprint.grid, footprint.bounds);
         viewer.imageryLayers.add(layer);
         completedLayers.set(eruption.id, { layer, style });
-        if (style === "foreground") newForegroundLayer = layer;
+        layerAdded = true;
       });
 
       const foregroundLayer = foregroundEruption && completedLayers.get(foregroundEruption.id)?.layer;
       if (foregroundLayer) viewer.imageryLayers.raiseToTop(foregroundLayer);
 
-      if (currentEruption) return;
-
       // The eruption that just completed now has a foreground layer, so its in-progress layers can go.
-      // Wait for the new layer to load so the lava doesn't flicker.
-      const inProgressLayers = [lavaLayerRef.current, oldLavaLayerRef.current];
-      const removeInProgressLayers = () => {
-        inProgressLayers.forEach(layer => removeLavaLayer(viewer, layer));
-      };
-      if (newForegroundLayer) {
-        newForegroundLayer.readyEvent.addEventListener(removeInProgressLayers);
+      if (!currentEruption) replacedLayers.push(lavaLayerRef.current, oldLavaLayerRef.current);
+
+      if (layerAdded) {
+        removeOnceReplacementsLoad(replacedLayers);
       } else {
-        removeInProgressLayers();
+        replacedLayers.forEach(layer => removeLavaLayer(viewer, layer));
       }
     });
 
     return () => {
       dispose();
+      stopWaitingToRemove.forEach(stopWaiting => stopWaiting());
       completedLayers.clear();
     };
   }, [viewer]);
@@ -1160,7 +1179,13 @@ How the three effects fit together, so you can reason about a bug:
 - The second effect runs when an eruption starts, when one completes, and when the selection
   changes. It never reads an eruption's `coveredCells`, so it does not run on every simulation frame.
 - When an eruption completes, the second effect adds its layer in the foreground style and removes
-  the two in-progress layers once that layer has loaded.
+  the two in-progress layers once the terrain has finished loading tiles. A layer whose style
+  changed is replaced the same way, so the old layer stays until the new one is drawn.
+- Layers are created with `new ImageryLayer(new SingleTileImageryProvider(...))`, never with
+  `ImageryLayer.fromProviderAsync`. A layer that becomes ready after it is added gets two sets of
+  imagery on every loaded terrain tile, and Cesium frees only one of them when the layer is
+  removed. The other stays drawn on top of later layers, which shows up as old lava-colored flows
+  that change with the camera's zoom.
 - `ImageryLayerCollection.remove` returns `false` for a layer that is no longer in the collection
   and does nothing else, so removing the same in-progress layer twice (once here, once in the third
   effect) is safe.
@@ -1250,7 +1275,11 @@ Expected: clean working tree.
 - **Cesium throws "This object was destroyed".** This is the GEOCODE-141 crash. A layer was
   destroyed while its imagery was still loading. Check that every removal goes through
   `removeLavaLayer`; do not enable or disable any camera controls.
-- **The lava flickers when an eruption finishes.** The `readyEvent` handoff in the second effect is
-  not working. Check that `removeInProgressLayers` runs after the new foreground layer is visible.
+- **The lava flickers when an eruption finishes.** The handoff in the second effect is not working.
+  Check that `removeOnceReplacementsLoad` removes the replaced layers only after the new layers
+  are visible.
+- **Earlier eruptions stay in the lava colors, and which ones changes as you zoom.** A removed
+  layer left imagery on the terrain. Check that every layer comes from `createLavaLayer` and that
+  it still builds the provider synchronously.
 - **A test in another file fails.** Nothing in this plan changes behavior outside LavaCoder. Run
   the same test on `master` before assuming this work caused it.
