@@ -550,9 +550,17 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       Datasets.loadGPSPositionTimeData(station).then(
         () => {
           if (!isCurrent()) return;
-          const dataset = Datasets.getGPSPositionTimeData(station, validTimeRange);
-          chartsStore.addArbitraryChart(dataset.data, "East (mm)", "North (mm)", `${params.station} Position over Time`,
-                                        true, true, true, dataset.dataOffset, "West (mm)", "South (mm)");
+          try {
+            const dataset = Datasets.getGPSPositionTimeData(station, validTimeRange);
+            chartsStore.addArbitraryChart(dataset.data, "East (mm)", "North (mm)",
+                                          `${params.station} Position over Time`, true, true, true,
+                                          dataset.dataOffset, "West (mm)", "South (mm)");
+          } catch (error) {
+            // without this, the error would be an unhandled rejection and the program would wait forever
+            console.warn(`The GPS data for station ${station} could not be graphed.`, error);
+            blocklyController.throwError(`The GPS data for station ${station} could not be graphed.`);
+            return;
+          }
           done();
         },
         () => {

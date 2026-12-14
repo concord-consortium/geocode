@@ -1,4 +1,4 @@
-import type { Datasets as DatasetsType } from "./data-sets";
+import { POSITION_DATA_TIMEOUT_MS, type Datasets as DatasetsType } from "./data-sets";
 
 const csv = [
   "Date,North (mm),East (mm)",
@@ -21,10 +21,12 @@ describe("GPS position data", () => {
     Datasets = (await import("./data-sets")).Datasets;
     fetchMock = jest.fn(() => Promise.resolve(okResponse()));
     (globalThis as any).fetch = fetchMock;
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
   });
 
   afterEach(() => {
     delete (globalThis as any).fetch;
+    jest.restoreAllMocks();
   });
 
   it("has no data for a station until it is downloaded", async () => {
@@ -67,6 +69,38 @@ describe("GPS position data", () => {
     fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError("Failed to fetch")));
     await expect(Datasets.loadGPSPositionTimeData("HARV")).rejects.toThrow("Failed to fetch");
     expect(Datasets.getGPSLoadState("HARV")).toBe("failed");
+  });
+
+  it.each([
+    ["an empty file", ""],
+    ["only a header", "Date,North (mm),East (mm)\n"],
+    ["an HTML page", "<!DOCTYPE html>\n<html><body>Sign in to the network</body></html>\n"],
+  ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(body) }));
+    await expect(Datasets.loadGPSPositionTimeData("HARV")).rejects.toThrow("is not GPS position data");
+    expect(Datasets.getGPSLoadState("HARV")).toBe("failed");
+    expect(Datasets.getGPSPositionTimeData("HARV").data).toBeUndefined();
+
+    await Datasets.loadGPSPositionTimeData("HARV");
+    expect(Datasets.getGPSLoadState("HARV")).toBe("loaded");
+  });
+
+  it("fails a download that takes too long, so it can be tried again", async () => {
+    jest.useFakeTimers();
+    try {
+      // a download that never finishes unless it's aborted
+      fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))));
+      const request = Datasets.loadGPSPositionTimeData("HARV");
+      jest.advanceTimersByTime(POSITION_DATA_TIMEOUT_MS - 1);
+      expect(Datasets.getGPSLoadState("HARV")).toBe("loading");
+
+      jest.advanceTimersByTime(1);
+      await expect(request).rejects.toThrow("aborted");
+      expect(Datasets.getGPSLoadState("HARV")).toBe("failed");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("rejects a station that has no position data", async () => {

@@ -37,23 +37,40 @@ const PositionTimeDataSets: DatasetLibrary = {};
 const positionDataRequests = new Map<string, Promise<Dataset>>();
 const positionDataLoadStates = observable.map<string, GPSLoadState>();
 
-const parsePositionData = (text: string): Dataset => csvParse(text).map((item: any) => {
-  for (const key of Object.keys(item)) {
-    if (key === "Date") {
-      item[key] = new Date(item[key]);
-    } else {
-      item[key] = parseFloat(item[key]);
-    }
+// a download that takes longer than this fails, so that it can be tried again
+export const POSITION_DATA_TIMEOUT_MS = 30000;
+const POSITION_DATA_COLUMNS = ["Date", "North (mm)", "East (mm)"];
+
+const parsePositionData = (text: string, url: string): Dataset => {
+  const rows = csvParse(text);
+  // a server or network can answer with something other than the CSV, such as an HTML page
+  if (!rows.length || POSITION_DATA_COLUMNS.some(column => !rows.columns.includes(column))) {
+    throw new Error(`${url} is not GPS position data.`);
   }
-  return item;
-});
+  return rows.map((item: any) => {
+    for (const key of Object.keys(item)) {
+      if (key === "Date") {
+        item[key] = new Date(item[key]);
+      } else {
+        item[key] = parseFloat(item[key]);
+      }
+    }
+    return item;
+  });
+};
 
 const fetchPositionData = async (name: string): Promise<Dataset> => {
   const url = (positionDataUrls as Record<string, string>)[name];
   if (!url) throw new Error(`There is no position data for GPS station ${name}.`);
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Downloading ${url} failed with status ${response.status}.`);
-  return parsePositionData(await response.text());
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), POSITION_DATA_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Downloading ${url} failed with status ${response.status}.`);
+    return parsePositionData(await response.text(), url);
+  } finally {
+    clearTimeout(timeout);
+  }
 };
 
 export const Datasets = {
@@ -121,6 +138,7 @@ export const Datasets = {
           return dataSet;
         },
         error => {
+          console.warn(`The GPS data for station ${name} could not be downloaded.`, error);
           // forget the failed download, so that a later request tries again
           positionDataRequests.delete(name);
           runInAction(() => positionDataLoadStates.set(name, "failed"));
