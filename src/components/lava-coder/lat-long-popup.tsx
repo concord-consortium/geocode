@@ -22,12 +22,11 @@ interface IProps {
 const kWidthWithCopy = 168;
 const kWidthWithoutCopy = 125;
 const kPopupHeight = 42;
-// the popup's padding (see lat-long-popup.scss), which adds to its rendered size
-const kPopupPaddingX = 6;
-const kPopupPaddingY = 4;
+// the popup's padding, which adds to its rendered size
+const kPopupPadding = { top: 2, right: 2, bottom: 2, left: 4 };
+const kPopupPaddingX = kPopupPadding.left + kPopupPadding.right;
+const kPopupPaddingY = kPopupPadding.top + kPopupPadding.bottom;
 const kPopupBoxHeight = kPopupHeight + kPopupPaddingY;
-// in dynamic mode, how far below the cursor the popup goes when flipped, to clear the pointer
-const kCursorClearance = 26;
 // The vertical offset of the popup from the bottom of the marker
 const kBorderColor = "#3baa1d";
 
@@ -35,11 +34,17 @@ function degToStr(value: number) {
   return `${value.toFixed(3)}`;
 }
 
+// returns false if the point is over the copy button
+function isOverDragArea(e: React.PointerEvent<HTMLDivElement> | PointerEvent) {
+  return !(e.target instanceof Element && e.target.closest(".copy-button"));
+}
+
 export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongPoint }: IProps) {
   const isDragging = useRef(false);
   // screen position of the lat/long point (bottom-left of popup)
   const screenPos = useRef<Cartesian2 | undefined>();
   const [cursorPos, setCursorPos] = useState<{ x: number, y: number }>({ x: 0, y: 0 });
+  const [isCursorOverMap, setIsCursorOverMap] = useState(true);
   // lat/long coordinates under the cursor in dynamic mode or when dragging
   const [dynamicLatLong, setDynamicLatLong] = useState<ILatLong | null>(null);
   const [copiedLatLong, setCopiedLatLong] = useState<ILatLong | null>(null);
@@ -65,11 +70,6 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
       setHideCopyButton(true);
     }
   }, [mode]);
-
-  // returns false if the point is over the copy button
-  const isOverDragArea = useCallback((e: React.PointerEvent<HTMLDivElement> | PointerEvent) => {
-    return !(e.target instanceof Element && e.target.closest(".copy-button"));
-  }, []);
 
   const setLatLongFromScreenPos = useCallback((onSetLatLong?: (latLong: ILatLongElevation) => void) => {
     if (!screenPos.current || !viewer) return;
@@ -99,6 +99,7 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
       const x = event.clientX - containerX;
       const y = event.clientY - containerY;
       setCursorPos({ x, y });
+      setIsCursorOverMap(x >= 0 && y >= 0 && x <= containerElt.clientWidth && y <= containerElt.clientHeight);
 
       // Convert screen position to Cesium Cartesian2
       screenPos.current = new Cartesian2(x, y);
@@ -114,7 +115,8 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
     };
   }, [setLatLongFromScreenPos, viewer]);
 
-  if (!mode || (mode === "dynamic" && !dynamicLatLong)) return null;
+  // in dynamic mode the popup follows the cursor only while it's over the map
+  if (!mode || (mode === "dynamic" && (!dynamicLatLong || !isCursorOverMap))) return null;
 
   const isDynamicOrDragging = mode === "dynamic" || isDragging.current;
   const latitude = isDynamicOrDragging ? dynamicLatLong?.latitude : uiStore.pointLatitude;
@@ -139,7 +141,7 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
     anchorY = screenPos.current.y;
   }
 
-  // Near the right edge of the map, the popup extends to the left of the point instead.
+  // Near the right edge of the map, the popup extends to the left of the point instead of to the right.
   // In static mode the popup widens to show the copy button after a drag ends, so the decision
   // uses that width to keep the popup from flipping when the button appears.
   const containerWidth = viewer?.container.clientWidth ?? 0;
@@ -152,13 +154,13 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
     containerSize: containerWidth
   });
 
-  // Near the top edge of the map, the popup goes below the point instead.
+  // Near the top edge of the map, the popup goes below the point instead of above it.
   // In static mode the marker straddles the popup's bottom edge, or its top edge when flipped down.
   // The popup's box is taller than kPopupHeight, so these offsets put the marker in the same place
-  // relative to the point either way. In dynamic mode the popup clears the cursor when below it.
+  // relative to the point either way. In dynamic mode the popup's edge is flush with the cursor.
   const containerHeight = viewer?.container.clientHeight ?? 0;
   const abovePoint = mode === "static" ? anchorY - kPopupHeight : anchorY - kPopupBoxHeight;
-  const belowPoint = mode === "static" ? anchorY + kPopupPaddingY : anchorY + kCursorClearance;
+  const belowPoint = mode === "static" ? anchorY + kPopupPaddingY : anchorY;
   const flipDown = containerHeight > 0 && shouldUseAlternatePlacement({
     preferred: { start: abovePoint, end: abovePoint + kPopupBoxHeight },
     alternate: { start: belowPoint, end: belowPoint + kPopupBoxHeight },
@@ -166,15 +168,24 @@ export function LatLongPopup({ viewer, verticalExaggeration, mode, onSetLatLongP
   });
   const popupTop = flipDown ? belowPoint : abovePoint;
 
+  // When flipped, position the popup's right edge so that it (and the marker) stays on the
+  // point while the popup's width animates.
+  const horizontalPosition: React.CSSProperties = flipLeft
+    ? { right: containerWidth - (leftOfPoint + boxWidth) }
+    : { left: rightOfPoint };
+
   const popupStyle: React.CSSProperties = {
-    // When flipped, position the popup's right edge so that it (and the marker) stays on the
-    // point while the popup's width animates.
-    ...(flipLeft
-      ? { right: containerWidth - anchorX - anchorOffset }
-      : { left: anchorX - anchorOffset }),
+    ...horizontalPosition,
     top: popupTop,
     width: isDynamicOrDragging ? kWidthWithoutCopy : kWidthWithCopy,
-    height: kPopupHeight
+    height: kPopupHeight,
+    paddingTop: kPopupPadding.top,
+    paddingRight: kPopupPadding.right,
+    paddingBottom: kPopupPadding.bottom,
+    paddingLeft: kPopupPadding.left,
+    // In dynamic mode the popup can be flush with the cursor, so the map underneath it must still
+    // get the pointer, for the crosshair cursor and the click that places the point.
+    pointerEvents: mode === "dynamic" ? "none" : undefined
   };
 
   function handlePointerOver(e: React.PointerEvent<HTMLDivElement>) {
