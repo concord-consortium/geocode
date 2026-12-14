@@ -20,7 +20,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
       const oldLayer = oldLavaLayerRef.current;
       oldLavaLayerRef.current = lavaLayerRef.current;
 
-      const url = visualizeLava(lavaElevations);
+      const url = visualizeLava(lavaElevations, currentEruption.residual);
       lavaLayerRef.current = ImageryLayer.fromProviderAsync(
         SingleTileImageryProvider.fromUrl(url, {
           rectangle: Rectangle.fromDegrees(gridBounds.west, gridBounds.south, gridBounds.east, gridBounds.north)
