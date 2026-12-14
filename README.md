@@ -234,7 +234,7 @@ Inside of your `package.json` file:
 
 1. `cypress run --browser chrome` will run cypress in a chrome browser
 2. `cypress run --headed --no-exit` will open cypress test runner when tests begin to run, and it will remain open when tests are finished running.
-3. `cypress run --spec 'cypress/integration/examples/smoke-test.js'` will point to a smoke-test file rather than running all of the test files for a project.
+3. `cypress run --spec 'cypress/e2e/smoke/workspace-ui.cy.js'` will run a single spec file rather than running all of the test files for a project.
 
 ## URL Parameters
 - hide-model-options: when included, the model options authoring dialog in the upper-right is hidden.

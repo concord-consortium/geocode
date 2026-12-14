@@ -5,7 +5,6 @@ import { uiStore } from "../stores/ui-store";
 
 // The stores import ES-module-only packages and the seismic station data, which Jest can't load.
 // The menu needs none of them.
-jest.mock("@cesium/engine", () => ({}));
 jest.mock("delaunator", () => ({}));
 jest.mock("d3", () => ({}));
 jest.mock("../stores/data-sets", () => ({}));

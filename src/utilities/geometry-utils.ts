@@ -1,4 +1,4 @@
-import { Cartesian3, Cartographic, Ellipsoid } from "@cesium/engine";
+import { Cartesian3, Cartographic, Ellipsoid } from "@cesium/core";
 
 // Convert array of Cartesian3 to Cartographic
 function cartesianArrayToCartographic(positions: Cartesian3[]): Cartographic[] {

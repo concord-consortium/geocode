@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, CesiumWidget } from "@cesium/engine";
+import { Cartesian2, Cartesian3 } from "@cesium/core";
+import { CesiumWidget } from "@cesium/engine";
 
 export interface ICameraState {
   center: Cartesian2;

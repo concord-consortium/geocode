@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, CesiumWidget, CloudCollection, Color } from "@cesium/engine";
+import { Cartesian2, Cartesian3, Color } from "@cesium/core";
+import { CesiumWidget, CloudCollection } from "@cesium/engine";
 import { autorun } from "mobx";
 import { useEffect, useRef } from "react";
 import { lavaSimulation, vogBounds, vogConcentrations } from "../../stores/lava-simulation-store";

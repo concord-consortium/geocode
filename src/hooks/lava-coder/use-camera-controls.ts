@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, CesiumWidget, Math as CSMath, HeadingPitchRange } from "@cesium/engine";
+import { Cartesian2, Cartesian3, Math as CSMath, HeadingPitchRange } from "@cesium/core";
+import { CesiumWidget } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";

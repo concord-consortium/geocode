@@ -1,4 +1,5 @@
-import { CesiumWidget, ImageryLayer, Rectangle, SingleTileImageryProvider } from "@cesium/engine";
+import { Rectangle } from "@cesium/core";
+import { CesiumWidget, ImageryLayer, SingleTileImageryProvider } from "@cesium/engine";
 import { autorun, reaction } from "mobx";
 import { useEffect, useRef } from "react";
 import { gridBounds, lavaElevations, lavaSimulation } from "../../stores/lava-simulation-store";

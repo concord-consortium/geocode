@@ -1,4 +1,5 @@
-import { Cartographic, createWorldTerrainAsync, sampleTerrainMostDetailed, TerrainProvider } from "@cesium/engine";
+import { Cartographic } from "@cesium/core";
+import { createWorldTerrainAsync, sampleTerrainMostDetailed, TerrainProvider } from "@cesium/engine";
 import { useCallback, useEffect, useState } from "react";
 
 export type GetElevation = (longitude: number, latitude: number) => Promise<number>;

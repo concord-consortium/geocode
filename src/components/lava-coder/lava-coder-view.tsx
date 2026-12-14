@@ -69,7 +69,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   const { replaceBaseLayer } = useWorldImagery();
 
-  useFlagLocations({ getElevation, viewer, verticalExaggeration });
+  useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
   useHazardZones(viewer, isLatLongMode, verticalExaggeration);

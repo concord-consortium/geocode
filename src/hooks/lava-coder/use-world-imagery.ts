@@ -1,6 +1,14 @@
+import { Color, Rectangle } from "@cesium/core";
 import {
-  CesiumWidget, Color, createWorldImageryAsync, ImageryLayer, ImageryProvider, IonImageryProvider, IonWorldImageryStyle,
-  OpenStreetMapImageryProvider, Rectangle, SingleTileImageryProvider, UrlTemplateImageryProvider
+  CesiumWidget,
+  createWorldImageryAsync,
+  ImageryLayer,
+  ImageryProvider,
+  IonImageryProvider,
+  IonWorldImageryStyle,
+  OpenStreetMapImageryProvider,
+  SingleTileImageryProvider,
+  UrlTemplateImageryProvider
 } from "@cesium/engine";
 import { useCallback } from "react";
 import { maxLong, minLat } from "../../simulations/lava-coder/lava-constants";
