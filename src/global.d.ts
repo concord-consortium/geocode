@@ -4,12 +4,11 @@ declare module "*.svg" {
 }
 
 declare module "*.asc";
-// a CSV is emitted as a separate file, and importing it gives the file's URL
+// see the CSV rule in webpack.config.js
 declare module "*.csv" {
   const url: string;
   export default url;
 }
-// with the "?raw" query, importing a CSV gives its text
 declare module "*.csv?raw" {
   const text: string;
   export default text;

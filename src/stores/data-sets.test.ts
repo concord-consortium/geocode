@@ -1,4 +1,10 @@
-import { POSITION_DATA_TIMEOUT_MS, type Datasets as DatasetsType } from "./data-sets";
+import { autorun } from "mobx";
+import { POSITION_DATA_TIMEOUT_MS, WIND_DATA, type Datasets as DatasetsType } from "./data-sets";
+
+jest.mock("../assets/data/seismic/position-time-data", () => ({
+  positionDataUrls: { HARV: "harv.csv", P513: "p513.csv" },
+  filterStationByPositionData: () => true
+}));
 
 const csv = [
   "Date,North (mm),East (mm)",
@@ -38,7 +44,8 @@ describe("GPS position data", () => {
     await request;
 
     expect(Datasets.getGPSLoadState("HARV")).toBe("loaded");
-    const { data } = Datasets.getGPSPositionTimeData("HARV");
+    expect(fetchMock).toHaveBeenCalledWith("harv.csv", expect.anything());
+    const data = Datasets.getGPSPositionTimeData("HARV").data!;
     expect(data).toHaveLength(3);
     expect(data[0].Date).toEqual(new Date("2010-01-01"));
     expect(data[2]["North (mm)"]).toBe(3);
@@ -103,15 +110,46 @@ describe("GPS position data", () => {
     }
   });
 
-  it("rejects a station that has no position data", async () => {
-    await expect(Datasets.loadGPSPositionTimeData("NOPE")).rejects.toThrow("NOPE");
+  it.each(["NOPE", "constructor"])("rejects %s, which isn't a station with position data", async name => {
+    await expect(Datasets.loadGPSPositionTimeData(name)).rejects.toThrow(name);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("drops a truncated last row", async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
+                                                             text: () => Promise.resolve(`${csv}20`) }));
+    await Datasets.loadGPSPositionTimeData("HARV");
+    expect(Datasets.getGPSPositionTimeData("HARV").data).toHaveLength(3);
+  });
+
+  it("notifies observers when a station's data arrives", async () => {
+    const seen: Array<number | undefined> = [];
+    const dispose = autorun(() => seen.push(Datasets.getGPSPositionTimeData("HARV").data?.length));
+    await Datasets.loadGPSPositionTimeData("HARV");
+    dispose();
+    expect(seen).toEqual([undefined, 3]);
   });
 
   it("filters the downloaded data by time range", async () => {
     await Datasets.loadGPSPositionTimeData("HARV");
     const { data, dataOffset } = Datasets.getGPSPositionTimeData("HARV", { from: new Date("2010-01-02") });
-    expect(data.map(d => d["North (mm)"])).toEqual([2, 3]);
+    expect(data!.map(d => d["North (mm)"])).toEqual([2, 3]);
     expect(dataOffset).toBe(1);
+  });
+
+  it("takes the last days up to an End date when given a Duration", async () => {
+    await Datasets.loadGPSPositionTimeData("HARV");
+    const { data } = Datasets.getGPSPositionTimeData("HARV", { to: new Date("2010-01-02"), duration: 1 });
+    expect(data!.map(d => d["North (mm)"])).toEqual([2]);
+  });
+});
+
+describe("wind data", () => {
+  it("converts every value to a number", async () => {
+    const { Datasets } = await import("./data-sets");
+    expect(Datasets.getAllData(WIND_DATA)).toEqual([
+      { id: 1, speed: 13.7, direction: 255.1 },
+      { id: 2, speed: 14, direction: 260.5 }
+    ]);
   });
 });

@@ -37,11 +37,13 @@ cleaned to remove all the additional rows for any given station.
 
 ## Position over time data
 
-The position files, which includes the east and west delta position by date for a set of 25 GPS Stations, can be found at data/seismic/position.[station-id].cwu.nam14.csv.
+The position files, which include the north and east delta position by date for 45 GPS stations, can be found at src/assets/data/seismic/position.[station-id].cwu.nam14.csv.
 
 We get the data from https://data.earthscope.org/archive/gnss/products/position/[station-id]/[station-id].cwu.nam14.csv.
 
-This is fetched and cleaned using the `fetch-position-data.js` script.
+This is fetched and cleaned using the `fetch-position-data.js` script, which also regenerates `position-time-data.js`. The stations it fetches are listed in its `stationIds`, so add a new station there.
+
+Each file is a separate asset that the app downloads the first time a student uses that station, so the files don't add to the app's startup download.
 
 Data endpoint requires a Bearer token. Token can be obtained by registering for a free account at https://www.earthscope.org. The bearer token for the CC developer account is available in 1Password. The token should be placed in a local `.env` file (which should _not_ be committed to GitHub):
 ```

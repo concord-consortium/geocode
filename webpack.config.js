@@ -122,7 +122,7 @@ module.exports = (env, argv) => {
           test: /\.csv$/,
           oneOf: [
             {
-              resourceQuery: /raw/,
+              resourceQuery: /^\?raw$/,
               type: 'asset/source'  // Exports the file's text
             },
             {
