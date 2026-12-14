@@ -13,7 +13,10 @@ const graphGPSText = "Graph GPS location over time";
 const addGraphGPSBlock = (count) => {
   blocksTab.getTag("Seismic").click();
   blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains(graphGPSText).click();
-  blocksTab.getCanvas().find(blocksTab.getBlockTextEl()).filter(`:contains("${graphGPSText}")`)
+  // Only the main workspace's canvas: the flyout has one too. Blockly writes the spaces in block text as
+  // non-breaking spaces, which \s matches.
+  cy.get(".blocklySvg > .blocklyWorkspace > .blocklyBlockCanvas").find(blocksTab.getBlockTextEl())
+    .filter((_, el) => el.textContent.replace(/\s+/g, " ").includes(graphGPSText))
     .should("have.length", count);
 };
 
