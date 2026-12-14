@@ -1041,6 +1041,12 @@ function createLavaLayer(url: string, bounds: GridBounds) {
   );
 }
 
+// Layers are removed without being destroyed. Cesium throws while rendering if a layer is destroyed while its imagery
+// is still loading, and destroying a layer frees nothing that removing it doesn't.
+function removeLavaLayer(viewer: CesiumWidget, layer: ImageryLayer | null) {
+  if (layer) viewer.imageryLayers.remove(layer, false);
+}
+
 export function useLavaOverlay(viewer: CesiumWidget | null) {
   const lavaLayerRef = useRef<ImageryLayer | null>(null);
   // Two layers are displayed to avoid flickering. A layer is only removed when it is the third oldest.
@@ -1063,9 +1069,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
       lavaLayerRef.current = createLavaLayer(url, gridBounds);
 
       viewer.imageryLayers.add(lavaLayerRef.current);
-      // When the lava and vog are rendered at the same time, we might need to not destroy the old layer when removing
-      // it. Destroying it can cause a crash when the user moves the camera.
-      if (oldLayer) viewer.imageryLayers.remove(oldLayer, true);
+      removeLavaLayer(viewer, oldLayer);
     });
   }, [viewer]);
 
@@ -1079,17 +1083,20 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     const dispose = autorun(() => {
       const { currentEruption, eruptionHistory, foregroundEruption } = lavaSimulation;
 
+      // Determine the style for each completed eruption.
       const styles = new Map<number, LavaRenderStyle>();
       eruptionHistory.completedEruptions.forEach(eruption => {
         styles.set(eruption.id, eruption === foregroundEruption ? "foreground" : "background");
       });
 
+      // Remove old layers with styles that don't match.
       completedLayers.forEach(({ layer, style }, id) => {
         if (styles.get(id) === style) return;
-        viewer.imageryLayers.remove(layer, true);
+        removeLavaLayer(viewer, layer);
         completedLayers.delete(id);
       });
 
+      // Add layers for completed eruptions not showing a layer with the correct style.
       let newForegroundLayer: ImageryLayer | undefined;
       eruptionHistory.completedEruptions.forEach(eruption => {
         const footprint = eruptionFootprints.get(eruption.id);
@@ -1113,7 +1120,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
       // Wait for the new layer to load so the lava doesn't flicker.
       const inProgressLayers = [lavaLayerRef.current, oldLavaLayerRef.current];
       const removeInProgressLayers = () => {
-        inProgressLayers.forEach(layer => layer && viewer.imageryLayers.remove(layer, true));
+        inProgressLayers.forEach(layer => removeLavaLayer(viewer, layer));
       };
       if (newForegroundLayer) {
         newForegroundLayer.readyEvent.addEventListener(removeInProgressLayers);
@@ -1129,15 +1136,14 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   }, [viewer]);
 
   // Remove the in-progress lava layers when a new simulation starts (indicated by a new worker).
-  // The effect above may already have removed them; removing a layer twice is safe because
-  // ImageryLayerCollection.remove ignores a layer that is not in the collection.
+  // The effect above may already have removed them. Removing a layer twice is safe.
   useEffect(() => {
     return reaction(
       () => lavaSimulation.lavaWorker,
       () => {
         if (!viewer) return;
-        if (lavaLayerRef.current) viewer.imageryLayers.remove(lavaLayerRef.current, true);
-        if (oldLavaLayerRef.current) viewer.imageryLayers.remove(oldLavaLayerRef.current, true);
+        removeLavaLayer(viewer, lavaLayerRef.current);
+        removeLavaLayer(viewer, oldLavaLayerRef.current);
       }
     );
   }, [viewer]);
@@ -1158,6 +1164,10 @@ How the three effects fit together, so you can reason about a bug:
 - `ImageryLayerCollection.remove` returns `false` for a layer that is no longer in the collection
   and does nothing else, so removing the same in-progress layer twice (once here, once in the third
   effect) is safe.
+- Layers are never destroyed when they are removed. In this Cesium version `destroy()` frees
+  nothing; it only makes the layer's methods throw. Cesium still calls into a layer briefly after
+  removal while its image finishes loading, so destroying a recently created layer throws "This
+  object was destroyed" during rendering.
 
 **Step 2: Type check and lint**
 
@@ -1237,9 +1247,9 @@ Expected: clean working tree.
 
 ## If something goes wrong
 
-- **Cesium throws "This object was destroyed" while the camera moves.** This is the GEOCODE-141
-  crash. Change `viewer.imageryLayers.remove(layer, true)` to `remove(layer, false)` for the removal
-  that triggered it and report it; do not enable or disable any camera controls.
+- **Cesium throws "This object was destroyed".** This is the GEOCODE-141 crash. A layer was
+  destroyed while its imagery was still loading. Check that every removal goes through
+  `removeLavaLayer`; do not enable or disable any camera controls.
 - **The lava flickers when an eruption finishes.** The `readyEvent` handoff in the second effect is
   not working. Check that `removeInProgressLayers` runs after the new foreground layer is visible.
 - **A test in another file fails.** Nothing in this plan changes behavior outside LavaCoder. Run
