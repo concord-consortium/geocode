@@ -82,6 +82,8 @@ describe("GPS position data", () => {
     ["an empty file", ""],
     ["only a header", "Date,North (mm),East (mm)\n"],
     ["an HTML page", "<!DOCTYPE html>\n<html><body>Sign in to the network</body></html>\n"],
+    ["no row with a valid date", "Date,North (mm),East (mm)\nnot-a-date,1,2\n"],
+    ["no row with both positions", "Date,North (mm),East (mm)\n2010-01-01,1,\n"],
   ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
     fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(body) }));
     await expect(Datasets.loadGPSPositionTimeData("HARV")).rejects.toThrow("is not GPS position data");
@@ -118,6 +120,13 @@ describe("GPS position data", () => {
   it("drops a truncated last row", async () => {
     fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
                                                              text: () => Promise.resolve(`${csv}20`) }));
+    await Datasets.loadGPSPositionTimeData("HARV");
+    expect(Datasets.getGPSPositionTimeData("HARV").data).toHaveLength(3);
+  });
+
+  it("drops a row that is missing a position", async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
+                                                             text: () => Promise.resolve(`${csv}2010-01-04,4.00,\n`) }));
     await Datasets.loadGPSPositionTimeData("HARV");
     expect(Datasets.getGPSPositionTimeData("HARV").data).toHaveLength(3);
   });

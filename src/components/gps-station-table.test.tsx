@@ -55,6 +55,22 @@ describe("GPSStationTable", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
+  it("leaves focus alone when the user moves it elsewhere before retrying fails again", async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(failedResponse()));
+    renderTable("BVPP");
+    const elsewhere = document.createElement("button");
+    document.body.appendChild(elsewhere);
+    const button = await screen.findByRole("button", { name: "Try again" });
+
+    button.focus();
+    fireEvent.click(button);
+    elsewhere.focus();
+
+    await screen.findByRole("button", { name: "Try again" });
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
   it("doesn't move focus when the download is retried by a program rather than the button", async () => {
     fetchMock.mockImplementationOnce(() => Promise.resolve(failedResponse()));
     renderTable("FGST");

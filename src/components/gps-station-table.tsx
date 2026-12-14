@@ -81,8 +81,9 @@ interface IProps extends IBaseProps {}
 export class GPSStationTable extends BaseComponent<IProps, IState> {
   private tableRef = React.createRef<HTMLTableElement>();
   private retryButtonRef = React.createRef<HTMLButtonElement>();
-  // whether the Try again button had focus, so it gets focus back if the download fails again
-  private retryHadFocus = false;
+  // The station whose Try again button had focus, so that the button gets focus back if the download fails
+  // again. Focus moves to the table during the download; if the user moves it elsewhere, it stays there.
+  private retryFocusStationId: string | undefined;
 
   public componentDidMount() {
     this.loadSelectedStationData();
@@ -90,13 +91,15 @@ export class GPSStationTable extends BaseComponent<IProps, IState> {
 
   public componentDidUpdate() {
     this.loadSelectedStationData();
-    if (this.retryHadFocus) {
+    if (this.retryFocusStationId) {
       const { selectedGPSStation: station } = this.stores.seismicSimulation;
-      if (this.retryButtonRef.current) {
-        this.retryHadFocus = false;
-        this.retryButtonRef.current.focus();
-      } else if (!station || Datasets.getGPSLoadState(station.id) !== "loading") {
-        this.retryHadFocus = false;
+      if (station?.id !== this.retryFocusStationId) {
+        this.retryFocusStationId = undefined;
+      } else if (this.retryButtonRef.current) {
+        this.retryFocusStationId = undefined;
+        if (document.activeElement === this.tableRef.current) this.retryButtonRef.current.focus();
+      } else if (Datasets.getGPSLoadState(station.id) !== "loading") {
+        this.retryFocusStationId = undefined;
       }
     }
   }
@@ -196,8 +199,9 @@ export class GPSStationTable extends BaseComponent<IProps, IState> {
     const { selectedGPSStation: station } = this.stores.seismicSimulation;
     if (!station) return;
     // the button is removed while the dates download, so focus moves to the table rather than the page
-    this.retryHadFocus = document.activeElement === this.retryButtonRef.current;
+    const retryHadFocus = document.activeElement === this.retryButtonRef.current;
+    this.retryFocusStationId = retryHadFocus ? station.id : undefined;
     this.loadStationData(station.id);
-    if (this.retryHadFocus) this.tableRef.current?.focus();
+    if (retryHadFocus) this.tableRef.current?.focus();
   };
 }

@@ -48,11 +48,13 @@ const POSITION_DATA_COLUMNS = ["Date", "North (mm)", "East (mm)"];
 const parsePositionData = (text: string, url: string): Dataset => {
   const rows = csvParse(text, convertRow);
   // a server or network can answer with something other than the CSV, such as an HTML page
-  if (!rows.length || POSITION_DATA_COLUMNS.some(column => !rows.columns.includes(column))) {
-    throw new Error(`${url} is not GPS position data.`);
-  }
+  const notPositionData = () => new Error(`${url} is not GPS position data.`);
+  if (POSITION_DATA_COLUMNS.some(column => !rows.columns.includes(column))) throw notPositionData();
   // some files end in a truncated row
-  return rows.filter(row => !isNaN((row.Date as Date).getTime()));
+  const validRows = rows.filter(row => !isNaN((row.Date as Date).getTime()) &&
+                                       Number.isFinite(row["North (mm)"]) && Number.isFinite(row["East (mm)"]));
+  if (!validRows.length) throw notPositionData();
+  return validRows;
 };
 
 const fetchPositionData = async (name: string): Promise<Dataset> => {
