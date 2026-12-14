@@ -57,7 +57,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const [isLatLongMode, setIsLatLongMode] = useState(false);
   const [cursor, setCursor] = useState("auto");
 
-  const { getElevation, terrainProvider } = useTerrainProvider();
+  const { terrainProvider } = useTerrainProvider();
 
   const viewer = useCesiumViewer(lavaCoderElt, mapType, terrainProvider);
 
@@ -65,7 +65,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const {
     cameraMode, isAnimating, animateToCameraPitch, listenToCameraChange, setCameraMode, setDefaultCameraView, zoomIn,
     zoomOut
-  } = useCameraControls({ viewer, verticalExaggeration, disabled: runningAndNotPaused, getElevation });
+  } = useCameraControls({ viewer, verticalExaggeration, disabled: runningAndNotPaused });
 
   const { replaceBaseLayer } = useWorldImagery();
 
