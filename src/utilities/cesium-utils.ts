@@ -33,28 +33,24 @@ export function pickScreenCenter(viewer: CesiumWidget): { center: Cartesian2; po
   return { center, point };
 }
 
-// The camera's position relative to the point it orbits. With no `target`, that is the ground at screen
-// center, and the angles are the camera's own heading and pitch. With a `target`, the angles are the
-// ones at which camera.lookAt(target, ...) puts the camera where it is now.
+// The camera's position relative to the point it orbits: `target` if given, and otherwise the ground at
+// screen center. The angles are the ones at which camera.lookAt(target, ...) puts the camera where it is
+// now. They are measured at the target, not at the camera, so the first orbit move doesn't jump.
 export function getCameraState(viewer: CesiumWidget | null, target?: Cartesian3): ICameraState | undefined {
   if (!viewer) return;
 
   const { camera, scene } = viewer;
   let center: Cartesian2;
-  let initialHeading: number;
-  let initialPitch: number;
   if (target) {
     center = new Cartesian2(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
-    ({ heading: initialHeading, pitch: initialPitch } = getOrbitAngles(target, camera.positionWC));
   }
   else {
     const picked = pickScreenCenter(viewer);
     center = picked.center;
     target = picked.point;
     if (!target) return; // Can't rotate if we don't have a target
-    initialHeading = camera.heading;
-    initialPitch = camera.pitch;
   }
+  const { heading: initialHeading, pitch: initialPitch } = getOrbitAngles(target, camera.positionWC);
 
   const cameraPositionECEF = camera.positionWC;
   const cameraOffsetECEF = Cartesian3.subtract(camera.positionWC, target, new Cartesian3());
