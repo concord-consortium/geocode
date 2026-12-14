@@ -1,0 +1,13 @@
+diff --git a/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTile.js b/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTile.js
+index 0b23dd4..bbcf2bc 100644
+--- a/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTile.js
++++ b/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTile.js
+@@ -455,6 +455,8 @@ class GlobeSurfaceTile {
+ 
+       // Notify the quadtree that this tile's height has changed
+       if (quadtree !== undefined) {
++        // Cached heights were sampled at the old exaggeration (CesiumGS/cesium#13260)
++        tile.clearPositionCache();
+         quadtree._tileToUpdateHeights.push(tile);
+         const customData = tile.customData;
+         for (const data of customData) {

@@ -1,4 +1,5 @@
-import { Cartesian3, CesiumWidget, Entity, ImageMaterialProperty, Rectangle } from "@cesium/engine";
+import { Cartesian3, Rectangle } from "@cesium/core";
+import { CesiumWidget, Entity, ImageMaterialProperty } from "@cesium/engine";
 import { reaction } from "mobx";
 import { useEffect, useRef } from "react";
 import { tradeWindsSvg } from "../../assets/lava-coder/wind-patterns/trade-winds-svg";
