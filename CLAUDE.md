@@ -49,6 +49,8 @@ that map type. If it is, check it in as few loads as possible.
   - That bridge depends on js-interpreter 1.4's internal value format, which is why js-interpreter is held at 1.4.
 - **Stores:** MobX-State-Tree, in `src/stores`.
 - **LavaCoder:** hooks in `src/hooks/lava-coder`, components in `src/components/lava-coder`.
+  - `docs/lavacoder/camera-principles.md` says why the camera zooms, tilts and turns the way it does. Read it
+    before changing the camera.
   - Cesium's math, geometry and utility classes (`Cartesian3`, `Color`, `Math`, ...) are imported from
     `@cesium/core`. Everything else comes from `@cesium/engine`, whose copies of the core classes are deprecated.
 - **Seismic deformation:** `src/deformation.ts`, using mathjs.

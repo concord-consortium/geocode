@@ -38,6 +38,7 @@ interface ILimitZoomInStepArgs {
   iterations?: number;
 }
 
+// Why the camera works this way: docs/lavacoder/camera-principles.md
 // The longest travel in [0, requestedStep] that keeps the camera at least `minLookPointDistance` from
 // the ground at screen center and at least `minClearance` above the ground beneath it. Ground of
 // unknown height counts as too close.

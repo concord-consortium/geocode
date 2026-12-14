@@ -2,6 +2,7 @@ import { Cartesian2, Cartesian3, HeadingPitchRange, Matrix4 } from "@cesium/core
 import { Camera, CesiumWidget } from "@cesium/engine";
 import { getOrbitAngles } from "./camera-orbit";
 
+// Why the camera works this way: docs/lavacoder/camera-principles.md
 // Points the camera at `target` from `offset`, then clears the look-at transform that `lookAt` leaves
 // behind. The camera keeps its position and orientation. While a look-at transform is set, Cesium's
 // camera controller ignores the globe: it measures wheel zoom against the target instead of the

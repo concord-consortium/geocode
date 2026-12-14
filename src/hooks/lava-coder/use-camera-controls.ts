@@ -99,6 +99,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     };
   }, [notifyCameraChange, viewer]);
 
+  // Why the camera works this way: docs/lavacoder/camera-principles.md
   // Moves the camera to `offset` from `target`, as camera.lookAt does. If that is too close to the ground,
   // raises the camera straight up and aims it at the target again, so Cesium doesn't have to lift it.
   const orbitCamera = useCallback((target: Cartesian3, offset: HeadingPitchRange) => {
