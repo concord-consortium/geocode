@@ -2,9 +2,7 @@ import { Rectangle } from "@cesium/core";
 import { CesiumWidget, ImageryLayer, SingleTileImageryProvider } from "@cesium/engine";
 import { autorun, reaction } from "mobx";
 import { useEffect, useRef } from "react";
-import {
-  eruptionFootprints, gridBounds, lavaElevations, lavaSimulation
-} from "../../stores/lava-simulation-store";
+import { eruptionFootprints, gridBounds, lavaElevations, lavaSimulation } from "../../stores/lava-simulation-store";
 import { GridBounds, LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
 import { visualizeLava } from "../../utilities/lava-coder/visualize-lava";
 
@@ -25,7 +23,7 @@ function createLavaLayer(url: string, grid: number[][], bounds: GridBounds) {
 }
 
 // Layers are removed without being destroyed. Cesium throws while rendering if a layer is destroyed while its imagery
-// is still loading, and destroying a layer frees nothing that removing it doesn't.
+// is still loading, and there's no advantage to destroying a layer rather than removing it.
 function removeLavaLayer(viewer: CesiumWidget, layer: ImageryLayer | null) {
   if (layer) viewer.imageryLayers.remove(layer, false);
 }
