@@ -98,10 +98,12 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
       animationInterval.current = null;
     }
 
+    // end after a fixed number of steps, so the exaggeration still animates when the pitch doesn't change
+    let step = 0;
     const interval = animationInterval.current = window.setInterval(() => {
       currentPitch += deltaPitch;
       currentExaggeration += deltaExaggeration;
-      if (Math.abs(currentPitch - pitch) < 0.01) {
+      if (++step >= kAnimationSteps) {
         window.clearInterval(interval);
         animationInterval.current = null;
         currentPitch = pitch;

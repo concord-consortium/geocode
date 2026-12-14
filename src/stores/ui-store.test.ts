@@ -21,3 +21,20 @@ describe("map types", () => {
     expect(uiStore.mapType).toBe("street");
   });
 });
+
+describe("vertical exaggeration", () => {
+  afterEach(() => uiStore.setTempVerticalExaggeration(undefined));
+
+  it("loads the saved setting into the stored value", () => {
+    uiStore.loadAuthorSettingsData({ verticalExaggeration: 4 });
+    expect(uiStore._verticalExaggeration).toBe(4);
+    expect(uiStore.verticalExaggeration).toBe(4);
+  });
+
+  it("reports a temporary value while keeping the stored one", () => {
+    uiStore.loadAuthorSettingsData({ verticalExaggeration: 2 });
+    uiStore.setTempVerticalExaggeration(1);
+    expect(uiStore.verticalExaggeration).toBe(1);
+    expect(uiStore._verticalExaggeration).toBe(2);
+  });
+});
