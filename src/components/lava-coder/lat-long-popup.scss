@@ -9,7 +9,6 @@ $control-label-color: #434343;
   transition: width 0.5s;
   color: $control-label-color;
   background-color: white;
-  padding: 2px 2px 2px 4px;
   border-radius: 2px;
   box-shadow: 1px 1px 4px 0 rgba(0, 0, 0, 0.35);
 
@@ -87,5 +86,16 @@ $control-label-color: #434343;
         cursor: grabbing;
       }
     }
+  }
+
+  // the popup extends to the left of the point, so the marker is on its right edge
+  &.flip-left .lat-long-icon {
+    left: auto;
+    right: -13px;
+  }
+
+  // the popup is below the point, so the marker is on its top edge
+  &.flip-down .lat-long-icon {
+    top: -13px;
   }
 }
