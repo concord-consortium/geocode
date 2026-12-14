@@ -3,18 +3,20 @@
 Notes for Claude Code and other coding agents working in this repository. The [README](README.md) has the full
 developer documentation; this file covers what is easy to miss.
 
-## LavaCoder's Bing imagery is metered: test with the Develop map type
+## LavaCoder's Bing imagery is metered: test with the Terrain map type
 
 LavaCoder's "Terrain with Labels" map type shows Bing aerial imagery through Cesium Ion. That imagery
-counts against Ion's session quota, and every page load uses a session. The other map types avoid it:
-- **Develop:** lower-resolution Sentinel-2 imagery, meant for development and testing. It counts toward
-  Ion's data-streaming quota (GB transferred), which is much less restrictive than the session quota.
-  Localhost and the `testing` URL parameter start in this type.
-- **Terrain:** the default for deployed builds. It uses Vivid tiles we host ourselves (see the README's
-  Satellite imagery section).
+counts against Ion's session quota, and every page load uses a session. Every map type also streams
+Cesium World Terrain from Ion, which counts toward Ion's data-streaming quota (GB transferred), a much
+less restrictive limit. Beyond that:
+- **Terrain:** the default for deployed builds, so it's what users see. It uses Vivid tiles we host
+  ourselves (see the README's Satellite imagery section), so it adds no Ion use.
+- **Develop:** lower-resolution Sentinel-2 imagery, also streamed from Ion, so it adds to the
+  data-streaming quota. Localhost and the `testing` URL parameter start in this type.
 - **Street:** OpenStreetMap.
 
-When testing LavaCoder, stay in Develop and don't switch to Terrain with Labels unless the change is about
+When testing LavaCoder, use Terrain: from Develop, one click of the map-type button switches to it (the
+next click goes to Terrain with Labels). Don't switch to Terrain with Labels unless the change is about
 that map type. If it is, check it in as few loads as possible.
 
 ## Commands
