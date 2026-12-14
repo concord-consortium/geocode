@@ -1,5 +1,15 @@
-import { Cartesian2, Cartesian3 } from "@cesium/core";
-import { CesiumWidget } from "@cesium/engine";
+import { Cartesian2, Cartesian3, HeadingPitchRange, Matrix4 } from "@cesium/core";
+import { Camera, CesiumWidget } from "@cesium/engine";
+
+// Points the camera at `target` from `offset`, then clears the look-at transform that `lookAt` leaves
+// behind. The camera keeps its position and orientation. While a look-at transform is set, Cesium's
+// camera controller ignores the globe: it measures wheel zoom against the target instead of the
+// ground, and when it lifts the camera off the ground it re-aims the camera at the target, which can
+// change its heading and pitch or roll it upside down.
+export function lookAtAndRelease(camera: Camera, target: Cartesian3, offset: HeadingPitchRange) {
+  camera.lookAt(target, offset);
+  camera.lookAtTransform(Matrix4.IDENTITY);
+}
 
 export interface ICameraState {
   center: Cartesian2;

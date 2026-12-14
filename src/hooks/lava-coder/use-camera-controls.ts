@@ -3,7 +3,7 @@ import { CesiumWidget } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
-import { getCameraState } from "../../utilities/cesium-utils";
+import { getCameraState, lookAtAndRelease } from "../../utilities/cesium-utils";
 import { IOnDragArgs, useCesiumDragEvents } from "./use-cesium-drag-events";
 import { GetElevation } from "./use-terrain-provider";
 
@@ -72,7 +72,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
     if (!viewer) return;
 
     const { camera } = viewer;
-    camera.lookAt(
+    lookAtAndRelease(camera,
       Cartesian3.fromDegrees(kInitialLookAtLng, kInitialLookAtLat),
       new HeadingPitchRange(kInitialCameraHeading, kInitialCameraPitch, kInitialCameraRange)
     );
@@ -113,7 +113,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
       else {
         uiStore.setTempVerticalExaggeration(currentExaggeration);
       }
-      viewer.camera.lookAt(target, new HeadingPitchRange(
+      lookAtAndRelease(viewer.camera, target, new HeadingPitchRange(
         initialHeading,
         currentPitch,
         initialRange
@@ -156,7 +156,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
     const currAngle = getAngleFromCenter(position, center);
     const deltaTheta = currAngle - prevAngle; // Radians, positive is CCW
 
-    camera.lookAt(target, new HeadingPitchRange(
+    lookAtAndRelease(camera, target, new HeadingPitchRange(
       initialHeading - deltaTheta,
       initialPitch,
       initialRange
@@ -172,7 +172,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
 
     const pitchFactor = 0.01;
 
-    camera.lookAt(target, new HeadingPitchRange(
+    lookAtAndRelease(camera, target, new HeadingPitchRange(
       initialHeading,
       // -89 to avoid discontinuity at -90 degrees pitch
       CSMath.clamp(initialPitch - dyTotal * pitchFactor, kMinCameraPitch, kMaxCameraPitch),
