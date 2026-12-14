@@ -167,4 +167,75 @@ describe("lava simulation store eruptions", () => {
     expect(sim.currentEruption).toBeUndefined();
     expect(eruptionFootprints.size).toBe(0);
   });
+
+  describe("foreground eruption", () => {
+    function completeEruptions(count: number) {
+      for (let i = 0; i < count; i++) {
+        sim.runSimulation("lava");
+        sendLavaGrid(MockWorker.instances[MockWorker.instances.length - 1], true);
+      }
+    }
+
+    it("is undefined before any eruption", () => {
+      expect(sim.foregroundEruption).toBeUndefined();
+    });
+
+    it("is the latest eruption when nothing is selected", () => {
+      completeEruptions(2);
+      expect(sim.foregroundEruption?.id).toBe(2);
+
+      sim.runSimulation("lava");
+      expect(sim.foregroundEruption?.id).toBe(3);
+    });
+
+    it("is the selected eruption", () => {
+      completeEruptions(2);
+      expect(sim.foregroundEruption?.id).toBe(2);
+
+      sim.setSelectedEruption(1);
+      expect(sim.foregroundEruption?.id).toBe(1);
+    });
+
+    it("returns to the latest eruption when the selection is cleared", () => {
+      completeEruptions(2);
+      sim.setSelectedEruption(1);
+      expect(sim.foregroundEruption?.id).toBe(1);
+
+      sim.setSelectedEruption(undefined);
+      expect(sim.foregroundEruption?.id).toBe(2);
+    });
+
+    it("refuses a selection while an eruption is in progress", () => {
+      completeEruptions(1);
+      sim.runSimulation("lava");
+      sim.setSelectedEruption(1);
+
+      expect(sim.selectedEruptionId).toBeUndefined();
+    });
+
+    it("refuses to select an eruption that does not exist", () => {
+      completeEruptions(1);
+      sim.setSelectedEruption(5);
+
+      expect(sim.selectedEruptionId).toBeUndefined();
+    });
+
+    it("clears the selection when an eruption starts", () => {
+      completeEruptions(2);
+      sim.setSelectedEruption(1);
+      expect(sim.foregroundEruption?.id).toBe(1);
+
+      sim.runSimulation("lava");
+      expect(sim.selectedEruptionId).toBeUndefined();
+    });
+
+    it("clears the selection on reset", () => {
+      completeEruptions(2);
+      sim.setSelectedEruption(1);
+      expect(sim.selectedEruptionId).toBe(1);
+
+      sim.reset();
+      expect(sim.selectedEruptionId).toBeUndefined();
+    });
+  });
 });

@@ -56,6 +56,7 @@ export const LavaSimulationStore = types
     dataTable: undefined as DataTableType | undefined,
     eruptionHistory: EruptionHistory.create(),
     currentEruption: undefined as EruptionType | undefined,
+    selectedEruptionId: undefined as number | undefined,
     showWindPattern: defaultShowWindPattern,
     flagLocations: observable.array<FlagLocation>([]),
     raster: null as AsciiRaster | null, // AsciiRaster
@@ -66,11 +67,16 @@ export const LavaSimulationStore = types
     windPattern: null as WindPattern | null
   }))
   .views((self) => ({
+    get selectedEruption() {
+      return self.selectedEruptionId != null ? self.eruptionHistory.getEruption(self.selectedEruptionId) : undefined;
+    }
+  }))
+  .views((self) => ({
     get cellArea() {
       return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
     },
     get foregroundEruption() {
-      return self.eruptionHistory.latestEruption;
+      return self.selectedEruption ?? self.eruptionHistory.latestEruption;
     },
     isPointOnIsland(latitude: number, longitude: number) {
       if (!self.raster) return false;
@@ -140,6 +146,7 @@ export const LavaSimulationStore = types
         self.currentEruption = undefined;
         self.eruptionHistory.removeEruption(incompleteEruption.id);
       }
+      self.selectedEruptionId = undefined;
       self.currentEruption = self.eruptionHistory.addEruption(self.residual);
     },
     clearDataTable() {
@@ -147,6 +154,7 @@ export const LavaSimulationStore = types
     },
     clearEruptions() {
       self.currentEruption = undefined;
+      self.selectedEruptionId = undefined;
       self.eruptionHistory.clear();
       eruptionFootprints.clear();
     },
@@ -186,6 +194,16 @@ export const LavaSimulationStore = types
     setResidual(residual: number) {
       self.residual = residual;
       self.parameterSet = true;
+    },
+    setSelectedEruption(id: number | undefined) {
+      if (id == null) {
+        self.selectedEruptionId = undefined;
+        return;
+      }
+
+      if (self.currentEruption || !self.eruptionHistory.getEruption(id)?.complete) return;
+
+      self.selectedEruptionId = id;
     },
     setTotalVolume(totalVolume: number) {
       self.totalVolume = totalVolume;

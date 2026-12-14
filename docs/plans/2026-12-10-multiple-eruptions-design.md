@@ -51,9 +51,8 @@ This changes current behavior for any program with two or more eruptions: today 
 removes the first.
 
 The Total Area Covered box and the progress bar report the foreground eruption, so they follow the
-selection. Flag
-lava-impact checks (`lavaDepthAtPoint`) are unchanged: they keep reading the live grid, which is the
-latest eruption.
+selection. Flag lava-impact checks (`lavaDepthAtPoint`) are unchanged: they keep reading the live
+grid, which is the latest eruption.
 
 ## Naming
 
