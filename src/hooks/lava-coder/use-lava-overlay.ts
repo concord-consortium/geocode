@@ -6,7 +6,7 @@ import {
   eruptionFootprints, gridBounds, lavaElevations, lavaSimulation
 } from "../../stores/lava-simulation-store";
 import { GridBounds, LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
-import { visualizeLava } from "./visualize-lava";
+import { visualizeLava } from "../../utilities/lava-coder/visualize-lava";
 
 interface CompletedEruptionLayer {
   layer: ImageryLayer;

@@ -800,14 +800,14 @@ The pixel logic moves to its own file so it can be tested. `visualize-lava.ts` c
 when it is imported, which jsdom does not support.
 
 **Files:**
-- Create: `src/hooks/lava-coder/lava-pixels.ts`
-- Test: `src/hooks/lava-coder/lava-pixels.test.ts`
-- Modify: `src/hooks/lava-coder/visualize-lava.ts`
+- Create: `src/utilities/lava-coder/lava-pixels.ts`
+- Test: `src/utilities/lava-coder/lava-pixels.test.ts`
+- Modify: `src/utilities/lava-coder/visualize-lava.ts`
 - Modify: `src/hooks/lava-coder/use-lava-overlay.ts:23`
 
 **Step 1: Write the failing tests**
 
-Create `src/hooks/lava-coder/lava-pixels.test.ts`. The elevations are chosen so no channel lands on
+Create `src/utilities/lava-coder/lava-pixels.test.ts`. The elevations are chosen so no channel lands on
 a half value, because `Uint8ClampedArray` rounds halves to even.
 
 ```ts
@@ -878,12 +878,12 @@ describe("lavaPixels", () => {
 
 **Step 2: Run the tests to verify they fail**
 
-Run: `npx jest src/hooks/lava-coder/lava-pixels.test.ts`
+Run: `npx jest src/utilities/lava-coder/lava-pixels.test.ts`
 Expected: FAIL with "Cannot find module './lava-pixels'".
 
 **Step 3: Write `lavaPixels`**
 
-Create `src/hooks/lava-coder/lava-pixels.ts`:
+Create `src/utilities/lava-coder/lava-pixels.ts`:
 
 ```ts
 import { LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
@@ -942,12 +942,12 @@ export function lavaPixels(grid: number[][], residual: number, style: LavaRender
 
 **Step 4: Run the tests to verify they pass**
 
-Run: `npx jest src/hooks/lava-coder/lava-pixels.test.ts`
+Run: `npx jest src/utilities/lava-coder/lava-pixels.test.ts`
 Expected: PASS, 8 tests.
 
 **Step 5: Rewrite `visualizeLava` to use it**
 
-Replace the whole of `src/hooks/lava-coder/visualize-lava.ts` with:
+Replace the whole of `src/utilities/lava-coder/visualize-lava.ts` with:
 
 ```ts
 import { LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
@@ -994,13 +994,13 @@ replaces it.
 Run: `npx tsc --noEmit --project .`
 Expected: no errors.
 
-Run: `npx jest src/hooks/lava-coder/lava-pixels.test.ts`
+Run: `npx jest src/utilities/lava-coder/lava-pixels.test.ts`
 Expected: PASS, 8 tests.
 
 **Step 8: Commit**
 
 ```bash
-git add src/hooks/lava-coder/lava-pixels.ts src/hooks/lava-coder/lava-pixels.test.ts src/hooks/lava-coder/visualize-lava.ts src/hooks/lava-coder/use-lava-overlay.ts
+git add src/utilities/lava-coder/lava-pixels.ts src/utilities/lava-coder/lava-pixels.test.ts src/utilities/lava-coder/visualize-lava.ts src/hooks/lava-coder/use-lava-overlay.ts
 git commit -m "GEOCODE-153 Add a background render style for lava"
 ```
 
@@ -1026,7 +1026,7 @@ import {
   eruptionFootprints, gridBounds, lavaElevations, lavaSimulation
 } from "../../stores/lava-simulation-store";
 import { GridBounds, LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
-import { visualizeLava } from "./visualize-lava";
+import { visualizeLava } from "../../utilities/lava-coder/visualize-lava";
 
 interface CompletedEruptionLayer {
   layer: ImageryLayer;

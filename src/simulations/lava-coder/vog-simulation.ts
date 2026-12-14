@@ -1,5 +1,5 @@
 import { WindPattern } from "../../types/lava-coder/lava-coder-types";
-import { getWindData, WindData } from "../../utilities/vog-utilities";
+import { getWindData, WindData } from "../../utilities/lava-coder/vog-utils";
 import { rangeLat, rangeLong } from "./lava-constants";
 import { AsciiRaster } from "./parse-ascii-raster";
 

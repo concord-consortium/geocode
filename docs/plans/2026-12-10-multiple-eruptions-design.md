@@ -139,7 +139,7 @@ export const eruptionFootprints = new Map<number, EruptionFootprint>();
 
 The worker sends a new grid with each message, so holding the final one is safe.
 
-### Rendering — `src/hooks/lava-coder/visualize-lava.ts`
+### Rendering — `src/utilities/lava-coder/visualize-lava.ts`
 
 `visualizeLava(grid, residual, style = "foreground")`. `residual` becomes a required argument, so
 the function no longer reads the store and a completed eruption is always colored by its own
@@ -189,7 +189,7 @@ Jest:
   completed; `both` records one eruption and `vog` records none; a second `beginEruption` drops an
   incomplete one; `foregroundEruption` with and without a selection; selection refused during an
   eruption and for unknown or incomplete ids; `reset()` clears history, footprints and selection.
-- `src/hooks/lava-coder/lava-pixels.test.ts` — `lavaPixels`: empty cells transparent,
+- `src/utilities/lava-coder/lava-pixels.test.ts` — `lavaPixels`: empty cells transparent,
   foreground ramp scaled by `residual`, background grays and outline band.
 
 Manual, in the running app:

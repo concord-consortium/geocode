@@ -13,7 +13,7 @@ import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
 import VogWorker from "../simulations/lava-coder/vog.worker";
 import { EruptionFootprint, FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { pointInPolygon } from "../utilities/geometry-utils";
-import { isPointOnIsland } from "../utilities/molasses-utils";
+import { isPointOnIsland } from "../utilities/lava-coder/molasses-utils";
 import { LavaSimulationAuthorSettings, LavaSimulationAuthorSettingsProps } from "./stores";
 import { uiStore } from "./ui-store";
 
