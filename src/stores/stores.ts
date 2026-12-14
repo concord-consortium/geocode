@@ -2,7 +2,7 @@
 import { lavaSimulation, LavaSimulationModelType } from "./lava-simulation-store";
 import { tephraSimulation, TephraSimulationModelType } from "./tephra-simulation-store";
 import { seismicSimulation, SeismicSimulationModelType } from "./seismic-simulation-store";
-import { uiStore, UIModelType } from "./ui-store";
+import { renamedKeys, uiStore, UIModelType } from "./ui-store";
 import { chartsStore, ChartsModelType } from "./charts-store";
 import { samplesCollectionsStore, SamplesCollectionsModelType } from "./samples-collections-store";
 import { BlocklyStoreModelType, blocklyStore } from "./blockly-store";
@@ -143,6 +143,7 @@ const uiAuthorSettingsProps = tuple(
   "showDemoCharts",
   "showRiskDiamonds",
   "showLatLongButton",
+  "showRulerButton",
   "showMapType",
   "showMapTypeTerrain",
   "showMapTypeLabeledTerrain",
@@ -169,6 +170,10 @@ export type UIAuthorSettings = {
 
 // picks props into a new object given an array of keys
 const pick = (keys: string[]) => (o: any) => keys.reduce((a, e) => ({ ...a, [e]: o[e] }), {});
+// like pick, but reads a renamed UI setting from its stored field rather than from the getter that
+// replaced it, which can return a temporary value (e.g. the Ruler's flattened vertical exaggeration)
+const pickUI = (keys: string[]) => (o: any) =>
+  keys.reduce((a, e) => ({ ...a, [e]: o[renamedKeys[e] ?? e] }), {});
 
 // returns a selection of the properties of the store
 function getStoreSubstate(blocklyStoreProps: string[], tephraSimulationProps: string[],
@@ -180,7 +185,7 @@ function getStoreSubstate(blocklyStoreProps: string[], tephraSimulationProps: st
       tephraSimulation: pick(tephraSimulationProps)(tephraSimulation),
       seismicSimulation: pick(seismicSimulationProps)(seismicSimulation),
       lavaSimulation: pick(lavaSimulationProps)(lavaSimulation),
-      uiStore: pick(uiProps)(uiStore)
+      uiStore: pickUI(uiProps)(uiStore)
     };
   };
 }

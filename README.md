@@ -46,6 +46,8 @@ Students change eruption parameters using [Blockly](https://developers.google.co
 If you want to build a local version run `npm build`, it will create the files in the `dist` folder.
 You *do not* need to build to deploy the code, that is automatic.  See more info in the Deployment section below.
 
+After a build, `npm run check:bundle-syntax` fails if any JavaScript in `dist`, including scripts inlined in its HTML, uses syntax newer than ES2022, such as the ES2024 `v` regex flag. `npm run build` runs it after webpack, so a CI deploy fails before uploading; the dev-server builds Cypress uses don't run it. Chrome 103, which many school Chromebooks are stuck on, parses nothing newer, and webpack doesn't transpile dependencies, so this catches a dependency update that would stop GeoCode loading there. It can't catch newer built-ins such as `Object.groupBy()`, or ES2022 features some browsers lack, such as class static blocks before Safari 16.4.
+
 ### Contributing:
 
 * ~~Find a story from the [GeoCode - Pivotal Tracker](https://www.pivotaltracker.com/epic/show/4890571)~~
@@ -232,7 +234,7 @@ Inside of your `package.json` file:
 
 1. `cypress run --browser chrome` will run cypress in a chrome browser
 2. `cypress run --headed --no-exit` will open cypress test runner when tests begin to run, and it will remain open when tests are finished running.
-3. `cypress run --spec 'cypress/integration/examples/smoke-test.js'` will point to a smoke-test file rather than running all of the test files for a project.
+3. `cypress run --spec 'cypress/e2e/smoke/workspace-ui.cy.js'` will run a single spec file rather than running all of the test files for a project.
 
 ## URL Parameters
 - hide-model-options: when included, the model options authoring dialog in the upper-right is hidden.

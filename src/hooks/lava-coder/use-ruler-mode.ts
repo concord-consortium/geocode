@@ -1,5 +1,6 @@
+import { Cartesian2, Cartesian3, Color, ColorGeometryInstanceAttribute, GeometryInstance, PolylineGeometry } from "@cesium/core";
 import {
-  CallbackPositionProperty, CallbackProperty, Cartesian2, Cartesian3, CesiumWidget, Color, Entity
+  CallbackPositionProperty, CallbackProperty, CesiumWidget, Entity, PolylineColorAppearance, Primitive
 } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PointIcon from "../../assets/lava-coder/point-icon.asset.svg";
@@ -22,7 +23,7 @@ const kFirstPointId = "rulerFirstPoint";
 const kSecondPointId = "rulerSecondPoint";
 type RulerPointId = typeof kFirstPointId | typeof kSecondPointId;
 const isRulerPointId = (id?: string): id is RulerPointId => id === kFirstPointId || id === kSecondPointId;
-const kConnectingLineId = "rulerConnectingLine";
+const kConnectingLineColor = Color.fromCssColorString("#b263f7");
 
 export function useRulerMode({
   viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor
@@ -35,7 +36,7 @@ export function useRulerMode({
   const secondPointStatic = useRef<Cartesian3 | null>(null);
   const firstPointEntity = useRef<Entity | null>(null);
   const secondPointEntity = useRef<Entity | null>(null);
-  const connectingLineEntity = useRef<Entity | null>(null);
+  const connectingLine = useRef<{ primitive: Primitive, points: [Cartesian3, Cartesian3] } | null>(null);
   const hoverPoint = useRef<RulerPointId | null>(null);
   const dragPoint = useRef<RulerPointId | null>(null);
 
@@ -60,8 +61,9 @@ export function useRulerMode({
       animateToCameraPitch(kMinCameraPitch, 1, true);
     }
     else if (!isRulerMode) {
-      // restore the original pitch and vertical exaggeration
-      animateToCameraPitch(initialRulerModePitch.current ?? kInitialCameraPitch, uiStore.verticalExaggeration, false);
+      // restore the original pitch and the stored vertical exaggeration (the getter still returns
+      // the temporary value until the animation ends)
+      animateToCameraPitch(initialRulerModePitch.current ?? kInitialCameraPitch, uiStore._verticalExaggeration, false);
       initialRulerModePitch.current = null;
       firstPointStatic.current = null;
       secondPointCursor.current = null;
@@ -169,26 +171,55 @@ export function useRulerMode({
     }
   });
 
-  // create/destroy cesium entity for connecting line
+  // Create, rebuild or remove the connecting line. An entity polyline with moving endpoints can't draw
+  // the parts that higher ground hides, so the line is a primitive, rebuilt whenever an endpoint moves.
   useEffect(() => {
     if (!viewer) return;
 
-    if (getFirstPoint() && getSecondPoint() && !connectingLineEntity.current) {
-      connectingLineEntity.current = viewer.entities.add({
-        id: kConnectingLineId,
-        polyline: {
-          // entity only exists when `getFirstPoint()` and `getSecondPoint()` are defined
-          positions: new CallbackProperty(() => [getFirstPoint()!, getSecondPoint()!], false),
-          width: 3,
-          material: Color.fromCssColorString("#b263f7")
-        }
-      });
+    const point1 = getFirstPoint();
+    const point2 = getSecondPoint();
+    const current = connectingLine.current;
+    if (current && point1 && point2 && point1.equals(current.points[0]) && point2.equals(current.points[1])) {
+      return;
     }
-    else if ((!getFirstPoint() || !getSecondPoint()) && connectingLineEntity.current) {
-      viewer.entities.remove(connectingLineEntity.current);
-      connectingLineEntity.current = null;
+    if (current) {
+      viewer.scene.primitives.remove(current.primitive);
+      connectingLine.current = null;
+    }
+    if (point1 && point2 && !point1.equals(point2)) {
+      const color = ColorGeometryInstanceAttribute.fromColor(kConnectingLineColor);
+      const primitive = new Primitive({
+        geometryInstances: new GeometryInstance({
+          geometry: new PolylineGeometry({
+            positions: [point1, point2],
+            width: 3,
+            vertexFormat: PolylineColorAppearance.VERTEX_FORMAT
+          }),
+          // depthFailColor renders the line over terrain that would otherwise obscure it.
+          attributes: { color, depthFailColor: color }
+        }),
+        // The color is opaque. Left translucent, the line is drawn in a later pass, with jagged edges, and
+        // over the points.
+        appearance: new PolylineColorAppearance({ translucent: false }),
+        depthFailAppearance: new PolylineColorAppearance({ translucent: false }),
+        // build the line now rather than in a web worker, so it doesn't flicker as an endpoint moves
+        asynchronous: false
+      });
+      // add it first, so the points (drawn by the entity display) are drawn over it
+      viewer.scene.primitives.add(primitive, 0);
+      connectingLine.current = { primitive, points: [point1.clone(), point2.clone()] };
     }
   });
+
+  // remove the connecting line on unmount or when the viewer changes
+  useEffect(() => {
+    return () => {
+      if (viewer && connectingLine.current && !viewer.isDestroyed()) {
+        viewer.scene.primitives.remove(connectingLine.current.primitive);
+      }
+      connectingLine.current = null;
+    };
+  }, [viewer]);
 
   // camera changes trigger re-renders
   useEffect(() => {
@@ -204,11 +235,16 @@ export function useRulerMode({
       return;
     }
 
+    // A point that can't be projected onto the canvas (e.g. it's behind the globe) has no screen position.
+    const canvasPoint1 = viewer.scene.cartesianToCanvasCoordinates(point1);
+    const canvasPoint2 = viewer.scene.cartesianToCanvasCoordinates(point2);
+    if (!canvasPoint1 || !canvasPoint2) {
+      uiStore.setRulerLine(undefined);
+      return;
+    }
+
     uiStore.setRulerLine({
-      points: [
-        viewer.scene.cartesianToCanvasCoordinates(point1),
-        viewer.scene.cartesianToCanvasCoordinates(point2)
-      ],
+      points: [canvasPoint1, canvasPoint2],
       distance: Cartesian3.distance(point1, point2)
     });
   });

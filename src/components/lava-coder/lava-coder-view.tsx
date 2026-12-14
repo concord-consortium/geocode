@@ -42,7 +42,7 @@ interface IProps {
 
 const round6 = (value: number) => Math.round(value * 1000000) / 1000000;
 
-export const LavaCoderView = observer(function LavaCoderView({ width, height, margin, running }: IProps) {
+export const LavaCoderView = observer(function LavaCoderView_({ width, height, margin, running }: IProps) {
   const {
     showLatLongButton, showRulerButton, verticalExaggeration,
     showMapType, showMapTypeTerrain, showMapTypeLabeledTerrain, showMapTypeStreet, mapType
@@ -69,7 +69,7 @@ export const LavaCoderView = observer(function LavaCoderView({ width, height, ma
 
   const { replaceBaseLayer } = useWorldImagery();
 
-  useFlagLocations({ getElevation, viewer, verticalExaggeration });
+  useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
   useHazardZones(viewer, isLatLongMode, verticalExaggeration);
@@ -108,6 +108,11 @@ export const LavaCoderView = observer(function LavaCoderView({ width, height, ma
     isRulerMode, getCursor: getRulerModeCursor, handleClick: handleRulerModeClick,
     handleMouseMove: handleRulerModeMouseMove, toggleRulerMode
   } = useRulerMode({ viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor });
+
+  // the Ruler button is the only way out of Ruler mode, so leave the mode if an author hides it
+  useEffect(() => {
+    if (!showRulerButton && isRulerMode) toggleRulerMode();
+  }, [isRulerMode, showRulerButton, toggleRulerMode]);
 
   const handleMouseMove: CartographicEventCallback = useCallback(({ latitude, longitude, elevation, position }) => {
     let _cursor = "auto";

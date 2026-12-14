@@ -1,5 +1,5 @@
 import Leaflet from "leaflet";
-import Color from "color";
+import Color, { ColorInstance } from "color";
 import { contours } from "d3";
 import { inject, observer } from "mobx-react";
 import { BaseComponent } from "../base";
@@ -32,7 +32,7 @@ export class MapTephraThicknessLayer extends BaseComponent<IProps, IState> {
     // It will however update if given a new unique key.
     private keyval = 0;
 
-    private gradient: Color[] = [new Color("rgb(238, 226, 112)"),
+    private gradient: ColorInstance[] = [new Color("rgb(238, 226, 112)"),
                                 new Color("rgb(255, 191, 78)"),
                                 new Color("rgb(255, 117, 75)"),
                                 new Color("rgb(233, 78, 131)"),

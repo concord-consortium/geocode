@@ -1,4 +1,5 @@
-import { Cartesian2, Cartesian3, CesiumWidget, Math as CSMath, HeadingPitchRange } from "@cesium/engine";
+import { Cartesian2, Cartesian3, Math as CSMath, HeadingPitchRange } from "@cesium/core";
+import { CesiumWidget } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
@@ -98,10 +99,12 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
       animationInterval.current = null;
     }
 
+    // end after a fixed number of steps, so the exaggeration still animates when the pitch doesn't change
+    let step = 0;
     const interval = animationInterval.current = window.setInterval(() => {
       currentPitch += deltaPitch;
       currentExaggeration += deltaExaggeration;
-      if (Math.abs(currentPitch - pitch) < 0.01) {
+      if (++step >= kAnimationSteps) {
         window.clearInterval(interval);
         animationInterval.current = null;
         currentPitch = pitch;

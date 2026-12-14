@@ -1,4 +1,5 @@
-import { KmlDataSource, Math as CSMath } from "@cesium/engine";
+import { Math as CSMath } from "@cesium/core";
+import { KmlDataSource } from "@cesium/engine";
 import { observable } from "mobx";
 import { types } from "mobx-state-tree";
 import { DataRow, DataTable, DataTableType } from "../models/data-table";

@@ -43,7 +43,9 @@ context("Monte Carlo tab",()=>{
                     cy.wrap(location).click();
                     monteCarloTab.getHistogramChartContainer().should('be.visible');
                     monteCarloTab.getDataPoints().should('have.length', runs);
-                    monteCarloTab.getThresholdLine().should('be.visible');
+                    // The threshold is a vertical SVG line, which Cypress treats as hidden because its box
+                    // has zero width (cypress-io/cypress#31576), so check that it exists; its label is checked below.
+                    monteCarloTab.getThresholdLine().should('exist');
                     monteCarloTab.getThresholdLineText().should('be.visible').and('contain', locations.locations[index].threshold);
                 });
             });

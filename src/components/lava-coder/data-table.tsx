@@ -8,7 +8,7 @@ import "./data-table.scss";
 interface IDataTableRowProps {
   row?: DataRowType;
 }
-const DataTableRow = observer(function DataTableRow({ row }: IDataTableRowProps) {
+const DataTableRow = observer(function DataTableRow_({ row }: IDataTableRowProps) {
   const color = row ? flagColorInfo[row.color ?? ""]?.color ?? "#000" : "#000";
   const label = row?.label ?? "";
   const lavaImpact = row?.displayData && row.lavaDepth != null
@@ -38,7 +38,7 @@ const DataTableRow = observer(function DataTableRow({ row }: IDataTableRowProps)
 interface IDataTableProps {
   dataTable?: DataTableType;
 }
-export const DataTable = observer(function DataTable({ dataTable }: IDataTableProps) {
+export const DataTable = observer(function DataTable_({ dataTable }: IDataTableProps) {
   if (!dataTable) return null;
 
   return (

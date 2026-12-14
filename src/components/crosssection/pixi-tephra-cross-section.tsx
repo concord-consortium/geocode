@@ -1,5 +1,6 @@
 import { PixiComponent, Text, Container } from "@pixi/react";
-import PIXI, { TextStyle } from "pixi.js";
+import * as PIXI from "pixi.js";
+import { TextStyle } from "pixi.js";
 import { ICanvasShape } from "../../interfaces";
 import Color from "color";
 import L from "leaflet";

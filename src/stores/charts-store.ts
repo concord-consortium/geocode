@@ -49,7 +49,7 @@ const Chart = types.model("Chart", {
 
   // returns min and max of column
   const _extent = (column: 0|1) => {
-    if (self.customExtents[column] && self.customExtents[column].length) {
+    if (self.customExtents[column]?.length) {
       return self.customExtents[column];
     }
     const columnData = getColumnData(column);

@@ -4,7 +4,7 @@ import { uiStore } from "../../stores/ui-store";
 
 import "./progress-bar.scss";
 
-export const ProgressBar = observer(function ProgressBar() {
+export const ProgressBar = observer(function ProgressBar_() {
   // The lava worker exists only once a lava eruption has passed validation and started running.
   // It is cleared on reset, so the bar stays (at 100%) after the eruption completes until the next reset.
   if (!lavaSimulation.lavaWorker) return null;

@@ -37,7 +37,7 @@ export const ReportItemComponent: React.FC<Props> = (props) => {
   const [cachedAuthoredState] = useState<SerializedState|null>(null);
 
   useEffect(() => {
-      if (initMessage && initMessage.mode === "reportItem") {
+      if (initMessage?.mode === "reportItem") {
         // const {interactiveItemId} = initMessage;
 
         addGetReportItemAnswerListener(async (request) => {
