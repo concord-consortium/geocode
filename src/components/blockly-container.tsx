@@ -145,6 +145,9 @@ export default class BlocklyContainer extends React.Component<IProps, IState> {
     }
 
     const myUpdateFunction = (event: any) => {
+      // UI events (selecting a block, scrolling, focus changes) don't change the program. Regenerating the
+      // code for them would replace the interpreter and stop a program that has just started running.
+      if (event.isUiEvent) return;
       const code = javascriptGenerator.workspaceToCode(this.workSpace);
       setBlocklyCode(code, this.workSpace);
     };
