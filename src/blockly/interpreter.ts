@@ -135,18 +135,10 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       }
     });
 
-    // We use createAsyncFunction for runSimulation so the blockly program will wait for the simulation to complete
-    // before continuing execution
-    const runLavaSimulationWrapper = (callback: () => void) => lavaSimulation.runSimulation("lava", callback);
-    interpreter.setProperty(scope, "runMolassesSimulation", interpreter.createAsyncFunction(runLavaSimulationWrapper));
-
-    const runVogSimulationWrapper = (callback: () => void) => lavaSimulation.runSimulation("vog", callback);
-    interpreter.setProperty(scope, "runVogSimulation", interpreter.createAsyncFunction(runVogSimulationWrapper));
-
-    const runBothSimulationsWrapper = (callback: () => void) => lavaSimulation.runSimulation("both", callback);
-    interpreter.setProperty(
-      scope, "runMolassesVogSimulation", interpreter.createAsyncFunction(runBothSimulationsWrapper)
-    );
+    // the program waits for each simulation to complete before continuing
+    addAsyncFunc("runMolassesSimulation", (_args, done) => lavaSimulation.runSimulation("lava", done));
+    addAsyncFunc("runVogSimulation", (_args, done) => lavaSimulation.runSimulation("vog", done));
+    addAsyncFunc("runMolassesVogSimulation", (_args, done) => lavaSimulation.runSimulation("both", done));
 
     addFunc("addFlagLocation", (args) => {
       if (lavaSimulation.flagLocations.length >= maxFlags) {
