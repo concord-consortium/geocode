@@ -59,6 +59,8 @@ export class BlocklyController {
   @action
   public run = () => {
     if (!this.validateLoops()) return;
+    // running takes over from a step that's waiting for a download
+    this.steppingThroughBlock = false;
     
     this.stores.seismicSimulation.reset();
     this.stores.lavaSimulation.reset();
@@ -122,10 +124,14 @@ export class BlocklyController {
    * This sets steppingThroughBlock to true, and then repeatedly calls `step` on the interpreter
    * until steppingThroughBlock is false. All blocks are wrapped with code that will call endStep
    * at the end of the block's function, which will set steppingThroughBlock to false.
+   * A block that waits for a download, such as Graph GPS location, finishes when the download does.
    */
   @action
   public step = () => {
     if (!this.validateLoops()) return;
+    const controller = this.interpreterController;
+    // the step that's waiting for a download finishes the block when it arrives
+    if (!controller || controller.isWaiting()) return;
 
     this.steppingThroughBlock = true;
 
@@ -133,15 +139,20 @@ export class BlocklyController {
     const maxInvocations = 100;
     let invocations = 0;
 
-    const stepAsync = () => {
-      if (this.interpreterController) {
-        this.interpreterController.step();
-      }
-      if (this.steppingThroughBlock && invocations++ < maxInvocations) {
-        setTimeout(stepAsync, 0); // async to allow endStep to be called
+    const stepThroughBlock = () => {
+      // a reset replaces the controller, which ends this step
+      while (controller === this.interpreterController && this.steppingThroughBlock &&
+             invocations++ < maxInvocations) {
+        if (controller.isWaiting()) {
+          // waiting doesn't count toward the limit, which would otherwise run out before a slow download finishes
+          invocations--;
+          controller.whenReady(stepThroughBlock);
+          return;
+        }
+        controller.step();
       }
     };
-    stepAsync();
+    stepThroughBlock();
   };
 
   // called by interpreted block code

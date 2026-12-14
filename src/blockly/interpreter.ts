@@ -12,8 +12,11 @@ import { SHOW_WIND_PATTERN } from "../strings/blockly-blocks/lava/simulate-lava"
 import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { BlocklyController } from "./blockly-controller";
 
+// the async function calls the program is waiting on, and what to call when they've all finished
+interface IAsyncCalls { pending: number; onReady: Array<() => void>; }
+
 const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore,
-                             workspace: IBlocklyWorkspace) => {
+                             workspace: IBlocklyWorkspace, asyncCalls: IAsyncCalls) => {
 
   const { tephraSimulation, seismicSimulation, chartsStore, samplesCollectionsStore } = store;
 
@@ -60,7 +63,15 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       const unwrappingFunction = (...args: any) => {
         const callback = args.pop();
         const params = (unwrap(args)[0]) as any;
-        func(params, () => callback(), () => interpreter === currentInterpreter);
+        asyncCalls.pending++;
+        const done = () => {
+          asyncCalls.pending--;
+          callback();
+          if (asyncCalls.pending === 0) {
+            asyncCalls.onReady.splice(0).forEach(onReady => onReady());
+          }
+        };
+        func(params, done, () => interpreter === currentInterpreter);
       };
       addVar(name, interpreter.createAsyncFunction(unwrappingFunction));
     };
@@ -715,6 +726,10 @@ export interface IInterpreterController {
   run: (complete: () => void) => void;
   stop: () => void;
   pause: () => void;
+  // whether the program is waiting for an async function, such as a download, to finish
+  isWaiting: () => boolean;
+  // calls `onReady` once the program is no longer waiting. It isn't called if the program fails or is reset.
+  whenReady: (onReady: () => void) => void;
 }
 
 export const makeInterpreterController = (code: string, blocklyController: BlocklyController,
@@ -722,7 +737,8 @@ export const makeInterpreterController = (code: string, blocklyController: Block
   if (lastRunID) {
     window.clearTimeout(lastRunID);
   }
-  const interpreter = new Interpreter(code, makeInterpreterFunc(blocklyController, store, workspace));
+  const asyncCalls: IAsyncCalls = { pending: 0, onReady: [] };
+  const interpreter = new Interpreter(code, makeInterpreterFunc(blocklyController, store, workspace, asyncCalls));
   currentInterpreter = interpreter;
   const step = () => {
     interpreter.step();
@@ -781,7 +797,15 @@ export const makeInterpreterController = (code: string, blocklyController: Block
     step,
     run,
     stop,
-    pause
+    pause,
+    isWaiting: () => asyncCalls.pending > 0,
+    whenReady: (onReady: () => void) => {
+      if (asyncCalls.pending > 0) {
+        asyncCalls.onReady.push(onReady);
+      } else {
+        onReady();
+      }
+    }
   };
 
   return intepreterController;

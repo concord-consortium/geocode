@@ -14,6 +14,11 @@ const addGraphGPSBlock = () => {
 };
 
 context("GPS position data", () => {
+  // Each test needs to see the station downloads, which the browser would otherwise serve from its cache.
+  beforeEach(() => {
+    cy.wrap(Cypress.automation("remote:debugger:protocol", { command: "Network.clearBrowserCache" }));
+  });
+
   it("downloads no GPS data when the Seismic unit starts", () => {
     cy.intercept("GET", "**/assets/data/position.*.csv").as("anyStation");
     cy.visit("?unit=Seismic");
@@ -24,7 +29,6 @@ context("GPS position data", () => {
     });
   });
 
-  // This test runs before any test downloads BVPP, which the browser would then serve from its cache.
   it("tells the student when a station's data can't be downloaded", () => {
     cy.intercept("GET", bvppData, { forceNetworkError: true }).as("bvpp");
     const alert = cy.stub().as("alert");
@@ -35,6 +39,22 @@ context("GPS position data", () => {
 
     cy.wait("@bvpp");
     cy.get("@alert").should("have.been.calledWithMatch", "The GPS data for station BVPP could not be downloaded");
+  });
+
+  it("finishes a GPS block in one Step when the download is slow", () => {
+    cy.intercept("GET", bvppData, req => req.on("response", res => res.setDelay(1500))).as("bvpp");
+    cy.visit("?unit=Seismic");
+    addGraphGPSBlock();
+    addGraphGPSBlock();
+    rightPanel.getDataTab().click();
+
+    // the first Step waits for the download and finishes the first block...
+    blocksTab.getStepButton().click();
+    cy.wait("@bvpp");
+    cy.get("[data-test^=data-chart-]").should("have.length", 1);
+    // ...so the second Step runs the second block, rather than finishing the first
+    blocksTab.getStepButton().click();
+    cy.get("[data-test^=data-chart-]").should("have.length", 2);
   });
 
   it("graphs a station's position after downloading only that station's data", () => {
