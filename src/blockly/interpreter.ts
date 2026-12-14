@@ -52,6 +52,19 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       addVar(name, wrapped);
     };
 
+    // The program waits until `done` is called. js-interpreter calls the function first and pauses only
+    // afterwards, so `done` must not be called synchronously: if it were, the program would never resume.
+    // `isCurrent` reports whether this program is still the one loaded, as a reset replaces it.
+    const addAsyncFunc = (name: string,
+                          func: (args: any, done: () => void, isCurrent: () => boolean) => void) => {
+      const unwrappingFunction = (...args: any) => {
+        const callback = args.pop();
+        const params = (unwrap(args)[0]) as any;
+        func(params, () => callback(), () => interpreter === currentInterpreter);
+      };
+      addVar(name, interpreter.createAsyncFunction(unwrappingFunction));
+    };
+
     /** ==== Molasses simulation functions ==== */
 
     const checkNumber = (value: number, variableName: string, min: number, max: number) => {
@@ -505,7 +518,8 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       seismicSimulation.setShowVelocityArrows(show);
     });
 
-    addFunc("graphGPSPositions", (params: {station: string, timeRange: ProtoTimeRange}) => {
+    addAsyncFunc("graphGPSPositions", (params: {station: string, timeRange: ProtoTimeRange},
+                                       done, isCurrent) => {
       const { station, timeRange } = params;
       const fromDate = timeRange.from ? new Date(timeRange.from) : undefined;
       const toDate = timeRange.to ? new Date(timeRange.to) : undefined;
@@ -528,9 +542,22 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         to: toDate,
         duration: timeRange.duration ? timeRange.duration : undefined,
       };
-      const dataset = Datasets.getGPSPositionTimeData(station, validTimeRange);
-      chartsStore.addArbitraryChart(dataset.data, "East (mm)", "North (mm)", `${params.station} Position over Time`,
-                                    true, true, true, dataset.dataOffset, "West (mm)", "South (mm)");
+      // Each station's data is downloaded the first time it's needed. The promise always settles
+      // asynchronously, even when the data is already loaded, as addAsyncFunc requires.
+      Datasets.loadGPSPositionTimeData(station).then(
+        () => {
+          if (!isCurrent()) return;
+          const dataset = Datasets.getGPSPositionTimeData(station, validTimeRange);
+          chartsStore.addArbitraryChart(dataset.data, "East (mm)", "North (mm)", `${params.station} Position over Time`,
+                                        true, true, true, dataset.dataOffset, "West (mm)", "South (mm)");
+          done();
+        },
+        () => {
+          if (!isCurrent()) return;
+          // throwError resets the program, so it isn't resumed
+          blocklyController.throwError(`The GPS data for station ${station} could not be downloaded.\n` +
+                                       "Check your internet connection and run the program again.");
+        });
     });
 
     addFunc("computeDeformationBuildup", (stations: StationData[]) => {
@@ -680,6 +707,8 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
 let lastRunID: number | null  = null;
 let paused = false;
+// the interpreter running the loaded program, which a reset replaces
+let currentInterpreter: any = null;
 
 export interface IInterpreterController {
   step: () => void;
@@ -694,6 +723,7 @@ export const makeInterpreterController = (code: string, blocklyController: Block
     window.clearTimeout(lastRunID);
   }
   const interpreter = new Interpreter(code, makeInterpreterFunc(blocklyController, store, workspace));
+  currentInterpreter = interpreter;
   const step = () => {
     interpreter.step();
   };

@@ -4,7 +4,16 @@ declare module "*.svg" {
 }
 
 declare module "*.asc";
-declare module "*.csv";
+// a CSV is emitted as a separate file, and importing it gives the file's URL
+declare module "*.csv" {
+  const url: string;
+  export default url;
+}
+// with the "?raw" query, importing a CSV gives its text
+declare module "*.csv?raw" {
+  const text: string;
+  export default text;
+}
 declare module "*.kml";
 declare module "*.png";
 declare module "*.vel";

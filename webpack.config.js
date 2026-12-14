@@ -120,8 +120,17 @@ module.exports = (env, argv) => {
         },
         {
           test: /\.csv$/,
-          use: [
-            'dsv-loader'
+          oneOf: [
+            {
+              resourceQuery: /raw/,
+              type: 'asset/source'  // Exports the file's text
+            },
+            {
+              type: 'asset/resource', // Emits a separate file and exports the URL
+              generator: {
+                filename: 'assets/data/[name].[contenthash:8][ext]'
+              }
+            }
           ]
         },
         {
