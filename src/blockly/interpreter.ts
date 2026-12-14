@@ -45,24 +45,24 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       const modifiedArgs = args.map(unwrapArg);
       return modifiedArgs;
     };
+    // blocks pass their arguments as a single object
+    const firstParam = (args: any[]) => unwrap(args)[0] as any;
 
     const addFunc = (name: string, func: (args: any) => any) => {
-      const unwrappingFunction = (...args: any) => {
-        const params = (unwrap(args)[0]) as any;
-        return func(params);
-      };
+      const unwrappingFunction = (...args: any) => func(firstParam(args));
       const wrapped = interpreter.createNativeFunction(unwrappingFunction);
       addVar(name, wrapped);
     };
 
     // The program waits until `done` is called. js-interpreter calls the function first and pauses only
     // afterwards, so `done` must not be called synchronously: if it were, the program would never resume.
-    // `isCurrent` reports whether this program is still the one loaded, as a reset replaces it.
+    // `isCurrent` reports whether this program is still the one loaded (see currentInterpreter); a function
+    // should not call `done` once it isn't.
     const addAsyncFunc = (name: string,
                           func: (args: any, done: () => void, isCurrent: () => boolean) => void) => {
       const unwrappingFunction = (...args: any) => {
         const callback = args.pop();
-        const params = (unwrap(args)[0]) as any;
+        const params = firstParam(args);
         asyncCalls.pending++;
         const done = () => {
           asyncCalls.pending--;
@@ -136,9 +136,19 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     });
 
     // the program waits for each simulation to complete before continuing
-    addAsyncFunc("runMolassesSimulation", (_args, done) => lavaSimulation.runSimulation("lava", done));
-    addAsyncFunc("runVogSimulation", (_args, done) => lavaSimulation.runSimulation("vog", done));
-    addAsyncFunc("runMolassesVogSimulation", (_args, done) => lavaSimulation.runSimulation("both", done));
+    const runSimulation = (sim: "lava" | "vog" | "both") =>
+      (_args: any, done: () => void, isCurrent: () => boolean) => {
+        if (!lavaSimulation.raster) {
+          // the simulation can't start, and so would never finish
+          blocklyController.throwError("The map's elevation data hasn't finished loading. " +
+                                       "Wait a moment and run the program again.");
+          return;
+        }
+        lavaSimulation.runSimulation(sim, () => { if (isCurrent()) done(); });
+      };
+    addAsyncFunc("runMolassesSimulation", runSimulation("lava"));
+    addAsyncFunc("runVogSimulation", runSimulation("vog"));
+    addAsyncFunc("runMolassesVogSimulation", runSimulation("both"));
 
     addFunc("addFlagLocation", (args) => {
       if (lavaSimulation.flagLocations.length >= maxFlags) {
@@ -545,13 +555,13 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         to: toDate,
         duration: timeRange.duration ? timeRange.duration : undefined,
       };
-      // Each station's data is downloaded the first time it's needed. The promise always settles
-      // asynchronously, even when the data is already loaded, as addAsyncFunc requires.
+      // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires
       Datasets.loadGPSPositionTimeData(station).then(
         () => {
           if (!isCurrent()) return;
           try {
             const dataset = Datasets.getGPSPositionTimeData(station, validTimeRange);
+            if (!dataset.data) throw new Error(`Station ${station} has no data after downloading it.`);
             chartsStore.addArbitraryChart(dataset.data, "East (mm)", "North (mm)",
                                           `${params.station} Position over Time`, true, true, true,
                                           dataset.dataOffset, "West (mm)", "South (mm)");
@@ -567,7 +577,7 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
           if (!isCurrent()) return;
           // throwError resets the program, so it isn't resumed
           blocklyController.throwError(`The GPS data for station ${station} could not be downloaded.\n` +
-                                       "Check your internet connection and run the program again.");
+                                       "Check your internet connection, or reload the page, and run the program again.");
         });
     });
 
@@ -718,17 +728,18 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
 let lastRunID: number | null  = null;
 let paused = false;
-// the interpreter running the loaded program, which a reset replaces
-let currentInterpreter: any = null;
+// The interpreter running the loaded program. Loading a program, which happens on a reset, an edit or when a
+// run completes, replaces it.
+let currentInterpreter: unknown = null;
 
 export interface IInterpreterController {
   step: () => void;
   run: (complete: () => void) => void;
   stop: () => void;
   pause: () => void;
-  // whether the program is waiting for an async function, such as a download, to finish
+  // whether the program is waiting for an async function, such as a download or a simulation, to finish
   isWaiting: () => boolean;
-  // calls `onReady` once the program is no longer waiting. It isn't called if the program fails or is reset.
+  // calls `onReady` once the program is no longer waiting. It isn't called if the program fails or is replaced.
   whenReady: (onReady: () => void) => void;
 }
 
