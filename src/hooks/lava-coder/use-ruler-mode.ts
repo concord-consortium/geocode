@@ -170,10 +170,8 @@ export function useRulerMode({
     }
   });
 
-  // Create, rebuild or remove the connecting line. The line runs straight between two points on the
-  // ground, so it passes under any terrain that rises between them. An entity polyline whose positions
-  // can change is drawn without a depth-fail material, so those parts would disappear. Instead the line
-  // is a primitive that draws its hidden parts in the same color, rebuilt whenever an endpoint moves.
+  // Create, rebuild or remove the connecting line. An entity polyline with moving endpoints can't draw
+  // the parts that higher ground hides, so the line is a primitive, rebuilt whenever an endpoint moves.
   useEffect(() => {
     if (!viewer) return;
 
@@ -196,6 +194,7 @@ export function useRulerMode({
             width: 3,
             vertexFormat: PolylineColorAppearance.VERTEX_FORMAT
           }),
+          // depthFailColor renders the line over terrain that would otherwise obscure it.
           attributes: { color, depthFailColor: color }
         }),
         // The color is opaque. Left translucent, the line is drawn in a later pass, with jagged edges, and
