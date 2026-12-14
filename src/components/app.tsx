@@ -453,6 +453,7 @@ export class AppComponent extends BaseComponent<IProps, IState> {
                     initialCode={initialXmlCode}
                     initialCodePath={codePath}
                     setBlocklyCode={setCode}
+                    saveWorkspace={this.saveBlocklyWorkspace}
                     hideToolbox={hideBlocklyToolbox}
                     blocklyRefreshCount={blocklyRefreshCount}/>
                   <RunButtons
@@ -799,6 +800,11 @@ export class AppComponent extends BaseComponent<IProps, IState> {
       </App>
     );
   }
+
+  // saves the workspace without regenerating the program
+  private saveBlocklyWorkspace = (workspace: any) => {
+    this.stores.blocklyStore.setBlocklyCode("", workspace);
+  };
 
   private getTabColor = (type: SectionTypes) => {
     return (type ? kTabInfo[type].backgroundColor : "white");

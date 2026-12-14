@@ -154,8 +154,13 @@ export class GPSStationTable extends BaseComponent<IProps, IState> {
           {loadState === "failed"
             ? <tr>
                 <td colSpan={5} className="load-failed">
-                  The station's dates could not be downloaded.
-                  <button ref={this.retryButtonRef} onClick={this.handleRetry}>Try again</button>
+                  <span id="gps-station-load-failed">
+                    The station's dates could not be downloaded. Check your internet connection.
+                  </span>
+                  <button ref={this.retryButtonRef} onClick={this.handleRetry}
+                          aria-describedby="gps-station-load-failed">
+                    Try again
+                  </button>
                 </td>
               </tr>
             : <tr>
@@ -174,7 +179,7 @@ export class GPSStationTable extends BaseComponent<IProps, IState> {
   }
 
   // Starts downloading the selected station's position data, unless it has been downloaded, is downloading,
-  // or has failed. After a failure, only the Try again button downloads it again.
+  // or has failed. After a failure, the table leaves it to the Try again button, or a program, to download it.
   private loadSelectedStationData() {
     const { selectedGPSStation: station } = this.stores.seismicSimulation;
     if (station && filterStationByPositionData(station) && !Datasets.getGPSLoadState(station.id)) {

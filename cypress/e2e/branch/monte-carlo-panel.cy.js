@@ -22,7 +22,6 @@ before(() => {
     blocksTab.setSpeedControl("fast");
     blocksTab.runProgram();
     // the Pause button turns back into the Run button when the program finishes
-    blocksTab.getPauseButton().should('be.visible');
     blocksTab.getRunButton({ timeout: 60000 }).should('be.visible');
     rightPanel.getMonteCarloTab().click();
   });

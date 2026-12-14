@@ -4,18 +4,24 @@ import RightPanel from "../../support/elements/RightPanel";
 const blocksTab = new BlocksTab();
 const rightPanel = new RightPanel();
 
-// Each GPS station's position data is a separate file, downloaded the first time it's needed.
+// station BVPP's position data, whose file name includes a content hash
 const bvppData = "**/assets/data/position.BVPP.*.csv";
 
-const addGraphGPSBlock = () => {
+const graphGPSText = "Graph GPS location over time";
+
+// adds a Graph GPS location block, for station BVPP, and checks that the program now has `count` of them
+const addGraphGPSBlock = (count) => {
   blocksTab.getTag("Seismic").click();
-  blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("Graph GPS location over time").click();
-  blocksTab.getCanvas().find(blocksTab.getBlockTextEl()).contains("Graph GPS location over time").should("exist");
+  blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains(graphGPSText).click();
+  blocksTab.getCanvas().find(blocksTab.getBlockTextEl()).filter(`:contains("${graphGPSText}")`)
+    .should("have.length", count);
 };
 
 context("GPS position data", () => {
   // Each test needs to see the station downloads, which the browser would otherwise serve from its cache.
-  beforeEach(() => {
+  // Clearing it needs the Chrome DevTools Protocol, so the spec runs only in Chromium-based browsers.
+  beforeEach(function() {
+    if (!Cypress.isBrowser({ family: "chromium" })) this.skip();
     cy.wrap(Cypress.automation("remote:debugger:protocol", { command: "Network.clearBrowserCache" }));
   });
 
@@ -23,10 +29,9 @@ context("GPS position data", () => {
     cy.intercept("GET", "**/assets/data/position.*.csv").as("anyStation");
     cy.visit("?unit=Seismic");
     blocksTab.getTag("Seismic").should("be.visible");
-    cy.window().then(win => {
-      const csvs = win.performance.getEntriesByType("resource").filter(e => /\.csv/.test(e.name));
-      expect(csvs).to.have.length(0);
-    });
+    // waits for any download that startup might begin
+    cy.wait(1000);
+    cy.get("@anyStation.all").should("have.length", 0);
   });
 
   it("tells the student when a station's data can't be downloaded", () => {
@@ -34,7 +39,7 @@ context("GPS position data", () => {
     const alert = cy.stub().as("alert");
     cy.on("window:alert", alert);
     cy.visit("?unit=Seismic");
-    addGraphGPSBlock();
+    addGraphGPSBlock(1);
     blocksTab.runProgram();
 
     cy.wait("@bvpp");
@@ -44,8 +49,9 @@ context("GPS position data", () => {
   it("finishes a GPS block in one Step when the download is slow", () => {
     cy.intercept("GET", bvppData, req => req.on("response", res => res.setDelay(1500))).as("bvpp");
     cy.visit("?unit=Seismic");
-    addGraphGPSBlock();
-    addGraphGPSBlock();
+    // both blocks graph BVPP, so the second uses the data the first downloaded
+    addGraphGPSBlock(1);
+    addGraphGPSBlock(2);
     rightPanel.getDataTab().click();
 
     // the first Step waits for the download and finishes the first block...
@@ -60,7 +66,7 @@ context("GPS position data", () => {
   it("graphs a station's position after downloading only that station's data", () => {
     cy.intercept("GET", "**/assets/data/position.*.csv").as("anyStation");
     cy.visit("?unit=Seismic");
-    addGraphGPSBlock();
+    addGraphGPSBlock(1);
     blocksTab.runProgram();
 
     cy.wait("@anyStation").its("request.url").should("match", /position\.BVPP\.[\w.]+\.csv$/);
