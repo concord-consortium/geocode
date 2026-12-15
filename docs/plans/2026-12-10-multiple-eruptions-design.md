@@ -78,6 +78,9 @@ front while a newer one sits behind it, so "previous" would be wrong for the new
 export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,   // 1-based order within the program run
   residual: types.number,       // the color ramp is scaled by this
+  totalVolume: types.number,
+  ventLatitude: types.number,
+  ventLongitude: types.number,
   coveredCells: 0,
   pulseCount: 0,
   complete: false

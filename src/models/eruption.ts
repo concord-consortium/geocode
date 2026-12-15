@@ -1,11 +1,14 @@
 import { types } from "mobx-state-tree";
 
 export const Eruption = types.model("Eruption", {
-  id: types.identifierNumber,
-  residual: types.number,
+  complete: false,
   coveredCells: 0,
+  id: types.identifierNumber,
   pulseCount: 0,
-  complete: false
+  residual: types.number,
+  totalVolume: types.number,
+  ventLatitude: types.number,
+  ventLongitude: types.number
 })
 .actions(self => ({
   setComplete() {
@@ -20,6 +23,13 @@ export const Eruption = types.model("Eruption", {
 }));
 
 export type EruptionType = typeof Eruption.Type;
+
+export interface EruptionSettings {
+  residual: number;
+  totalVolume: number;
+  ventLatitude: number;
+  ventLongitude: number;
+}
 
 export const EruptionHistory = types.model("EruptionHistory", {
   eruptions: types.map(Eruption)
@@ -47,8 +57,8 @@ export const EruptionHistory = types.model("EruptionHistory", {
   }
 }))
 .actions(self => ({
-  addEruption(residual: number) {
-    return self.eruptions.put({ id: self.nextId, residual });
+  addEruption(settings: EruptionSettings) {
+    return self.eruptions.put({ id: self.nextId, ...settings });
   },
   removeEruption(id: number) {
     self.eruptions.delete(String(id));

@@ -124,7 +124,9 @@ git commit -m "GEOCODE-153 Add GridBounds and LavaRenderStyle types"
 Create `src/models/eruption.test.ts`:
 
 ```ts
-import { EruptionHistory, EruptionHistoryType } from "./eruption";
+import { EruptionHistory, EruptionHistoryType, EruptionSettings } from "./eruption";
+
+const kSettings: EruptionSettings = { residual: 5, totalVolume: 1000, ventLatitude: 19.4, ventLongitude: -155.2 };
 
 describe("EruptionHistory", () => {
   let history: EruptionHistoryType;
@@ -140,12 +142,15 @@ describe("EruptionHistory", () => {
     expect(history.nextId).toBe(1);
   });
 
-  it("numbers eruptions from 1 and records their residual", () => {
-    const first = history.addEruption(5);
-    const second = history.addEruption(10);
+  it("numbers eruptions from 1 and records their settings", () => {
+    const first = history.addEruption(kSettings);
+    const second = history.addEruption({ ...kSettings, residual: 10 });
 
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
+    expect(first.totalVolume).toBe(1000);
+    expect(first.ventLatitude).toBe(19.4);
+    expect(first.ventLongitude).toBe(-155.2);
     expect(first.coveredCells).toBe(0);
     expect(first.pulseCount).toBe(0);
     expect(first.complete).toBe(false);
@@ -156,14 +161,14 @@ describe("EruptionHistory", () => {
   });
 
   it("finds an eruption by id", () => {
-    const first = history.addEruption(5);
+    const first = history.addEruption(kSettings);
 
     expect(history.getEruption(1)).toBe(first);
     expect(history.getEruption(2)).toBeUndefined();
   });
 
   it("records an eruption's covered cells and pulse count", () => {
-    const first = history.addEruption(5);
+    const first = history.addEruption(kSettings);
     first.setCoveredCells(12);
     first.setPulseCount(3);
 
@@ -172,16 +177,16 @@ describe("EruptionHistory", () => {
   });
 
   it("lists only completed eruptions", () => {
-    const first = history.addEruption(5);
-    history.addEruption(10);
+    const first = history.addEruption(kSettings);
+    history.addEruption({ ...kSettings, residual: 10 });
     first.setComplete();
 
     expect(history.completedEruptions).toEqual([first]);
   });
 
   it("reuses the id of a removed latest eruption", () => {
-    history.addEruption(5);
-    history.addEruption(10);
+    history.addEruption(kSettings);
+    history.addEruption({ ...kSettings, residual: 10 });
     history.removeEruption(2);
 
     expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1]);
@@ -189,7 +194,7 @@ describe("EruptionHistory", () => {
   });
 
   it("clears", () => {
-    history.addEruption(5);
+    history.addEruption(kSettings);
     history.clear();
 
     expect(history.orderedEruptions).toEqual([]);
@@ -213,6 +218,9 @@ import { types } from "mobx-state-tree";
 export const Eruption = types.model("Eruption", {
   id: types.identifierNumber,
   residual: types.number,
+  totalVolume: types.number,
+  ventLatitude: types.number,
+  ventLongitude: types.number,
   coveredCells: 0,
   pulseCount: 0,
   complete: false
@@ -230,6 +238,13 @@ export const Eruption = types.model("Eruption", {
 }));
 
 export type EruptionType = typeof Eruption.Type;
+
+export interface EruptionSettings {
+  residual: number;
+  totalVolume: number;
+  ventLatitude: number;
+  ventLongitude: number;
+}
 
 export const EruptionHistory = types.model("EruptionHistory", {
   eruptions: types.map(Eruption)
@@ -257,8 +272,8 @@ export const EruptionHistory = types.model("EruptionHistory", {
   }
 }))
 .actions(self => ({
-  addEruption(residual: number) {
-    return self.eruptions.put({ id: self.nextId, residual });
+  addEruption(settings: EruptionSettings) {
+    return self.eruptions.put({ id: self.nextId, ...settings });
   },
   removeEruption(id: number) {
     self.eruptions.delete(String(id));
@@ -555,7 +570,8 @@ block's alphabetical order:
         self.currentEruption = undefined;
         self.eruptionHistory.removeEruption(incompleteEruption.id);
       }
-      self.currentEruption = self.eruptionHistory.addEruption(self.residual);
+      const { residual, totalVolume, ventLatitude, ventLongitude } = self;
+      self.currentEruption = self.eruptionHistory.addEruption({ residual, totalVolume, ventLatitude, ventLongitude });
     },
 ```
 
@@ -756,7 +772,8 @@ In `beginEruption`, clear the selection before adding the new eruption:
 
 ```ts
       self.selectedEruptionId = undefined;
-      self.currentEruption = self.eruptionHistory.addEruption(self.residual);
+      const { residual, totalVolume, ventLatitude, ventLongitude } = self;
+      self.currentEruption = self.eruptionHistory.addEruption({ residual, totalVolume, ventLatitude, ventLongitude });
 ```
 
 In `clearEruptions`, add as the second line:

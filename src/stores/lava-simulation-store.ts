@@ -148,7 +148,8 @@ export const LavaSimulationStore = types
         self.eruptionHistory.removeEruption(incompleteEruption.id);
       }
       self.selectedEruptionId = undefined;
-      self.currentEruption = self.eruptionHistory.addEruption(self.residual);
+      const { residual, totalVolume, ventLatitude, ventLongitude } = self;
+      self.currentEruption = self.eruptionHistory.addEruption({ residual, totalVolume, ventLatitude, ventLongitude });
     },
     clearDataTable() {
       self.dataTable = undefined;

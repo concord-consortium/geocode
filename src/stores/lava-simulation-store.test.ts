@@ -50,10 +50,15 @@ describe("lava simulation store eruptions", () => {
 
   it("records an eruption when a lava run starts", () => {
     sim.setResidual(7);
+    sim.setTotalVolume(2000);
+    sim.setVentLocation(19.5, -155.3);
     sim.runSimulation("lava");
 
     const eruption = sim.eruptionHistory.getEruption(1);
     expect(eruption?.residual).toBe(7);
+    expect(eruption?.totalVolume).toBe(2000);
+    expect(eruption?.ventLatitude).toBe(19.5);
+    expect(eruption?.ventLongitude).toBe(-155.3);
     expect(eruption?.complete).toBe(false);
     expect(sim.currentEruption).toBe(eruption);
     expect(eruptionFootprints.size).toBe(0);
