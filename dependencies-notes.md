@@ -39,7 +39,9 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 
 `patch-package` applies the patches in `patches/` on `npm install`. If a patch stops applying after an upgrade, `npm install` reports it; check whether the upgrade fixed the problem before updating or removing the patch.
 
-- **`@cesium/engine`:** clears a terrain tile's cached ground heights when the vertical exaggeration changes. Without it, entities clamped to the ground, such as LavaCoder's flags, keep the heights for the old exaggeration ([CesiumGS/cesium#13260](https://github.com/CesiumGS/cesium/issues/13260), still open). Drop the patch once a Cesium release fixes that issue.
+- **`@cesium/engine`:** makes two fixes. Drop each part once a Cesium release fixes it.
+  - It clears a terrain tile's cached ground heights when the vertical exaggeration changes. Without it, entities clamped to the ground, such as LavaCoder's flags, keep the heights for the old exaggeration ([CesiumGS/cesium#13260](https://github.com/CesiumGS/cesium/issues/13260), still open).
+  - It removes all of a removed imagery layer's tile imagery, not just the first run of it. A layer created with `ImageryLayer.fromProviderAsync` gets real tile imagery appended when its provider becomes ready, after that of any layer added since, so its entries can be split. Cesium stops at the first split and leaves the rest pointing at the removed layer, which throws "This object was destroyed" once the layer is destroyed. LavaCoder's lava overlay adds and destroys such layers throughout an eruption, and on slow machines this broke the map mid-eruption. Not yet reported to Cesium.
 - **`react-dat-gui`:** fixes the label width of checkbox (`DatBoolean`) controls at 80%, for the authoring menu. It also replaces the package's one use of `lodash.set`, which has an unfixed high-severity prototype-pollution advisory, with a small function that handles GeoCode's dotted paths and refuses prototype keys. The `overrides` entry in `package.json` then installs `lodash` in place of `lodash.set`, so the vulnerable package isn't installed; nothing imports it.
 
 ## Accepted Audit Advisories
