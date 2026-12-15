@@ -110,10 +110,6 @@ context("LavaCoder camera", () => {
       // Wait for the lava overlay, which adds an imagery layer on top of the ocean and base layers
       viewerValue("imageryLayers.length", { timeout: 60000 }).should("be.greaterThan", 2);
 
-      // Pitch stays unavailable while a program runs
-      visibleButton("rotate-pitch-button").click();
-      visibleButton("rotate-pitch-button").should("not.have.class", "active");
-
       cameraValue("positionCartographic.height").then(height => {
         visibleButton("zoom-in-button").click();
         cameraValue("positionCartographic.height").should("be.lessThan", height);
@@ -134,6 +130,12 @@ context("LavaCoder camera", () => {
         visibleButton("panning-mode-button").should("have.class", "active");
         dragOnMap(150, 0);
         cameraValue("positionCartographic.longitude").should("not.be.closeTo", longitude, 1e-5);
+      });
+      cameraValue("pitch").then(pitch => {
+        visibleButton("rotate-pitch-button").click();
+        visibleButton("rotate-pitch-button").should("have.class", "active");
+        dragOnMap(0, 30);
+        cameraValue("pitch").should("not.be.closeTo", pitch, 0.01);
       });
 
       visibleButton("zoom-in-button").click();
