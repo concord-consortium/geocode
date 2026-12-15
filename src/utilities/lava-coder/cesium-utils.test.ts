@@ -1,7 +1,7 @@
-import { Cartesian3 } from "@cesium/core";
-import { CesiumWidget } from "@cesium/engine";
+import { Cartesian3, HeadingPitchRange, Matrix4 } from "@cesium/core";
+import { Camera, CesiumWidget } from "@cesium/engine";
 import { getOrbitAngles } from "./camera-orbit";
-import { getCameraState } from "./cesium-utils";
+import { getCameraState, lookAtAndRelease } from "./cesium-utils";
 
 describe("getCameraState", () => {
   // The start view: a camera far to the south of the ground it looks at, so the camera's own
@@ -32,5 +32,19 @@ describe("getCameraState", () => {
     expect(state.target).toBe(remembered);
     expect(state.initialHeading).toBeCloseTo(expected.heading, 9);
     expect(state.initialPitch).toBeCloseTo(expected.pitch, 9);
+  });
+});
+
+describe("lookAtAndRelease", () => {
+  it("aims the camera, then clears the look-at transform", () => {
+    const calls: unknown[][] = [];
+    const camera = {
+      lookAt: (...args: unknown[]) => calls.push(["lookAt", ...args]),
+      lookAtTransform: (transform: Matrix4) => calls.push(["lookAtTransform", transform])
+    } as unknown as Camera;
+    const target = Cartesian3.fromDegrees(-155.45, 19.4, 3000);
+    const offset = new HeadingPitchRange(0, -0.5, 10000);
+    lookAtAndRelease(camera, target, offset);
+    expect(calls).toEqual([["lookAt", target, offset], ["lookAtTransform", Matrix4.IDENTITY]]);
   });
 });

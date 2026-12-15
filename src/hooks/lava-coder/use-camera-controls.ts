@@ -342,27 +342,29 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
   }, [cancelZoom, measureZoom, notifyCameraChange, viewer]);
 
   // A click adds a step to the running animation if it goes the same way, and otherwise starts a new
-  // one. Like a wheel tick, a step is a share of the distance left to the limit, counting the travel
-  // still pending, so fast clicks can't overshoot.
+  // one. Steps count the travel still pending, so fast clicks can't overshoot. A click that can't move
+  // the camera keeps the orbit point.
   const zoom = useCallback((direction: ZoomDirection) => {
     if (!viewer || disabled) return;
 
-    forgetOrbitPoint();
     const { lookPointDistance, cameraHeight, minLookPointDistance } = measureZoom(viewer);
     const distance = lookPointDistance ?? cameraHeight;
     const running = zoomAnimation.current?.direction === direction ? zoomAnimation.current : null;
     const pending = running?.remaining ?? 0;
-    const available = direction === "in" ? distance - pending - minLookPointDistance : distance + pending;
-    const step = zoomClickStep({ available });
+    const step = direction === "in"
+      ? zoomClickStep({ available: distance - pending - minLookPointDistance })
+      : Math.min(zoomClickStep({ available: distance + pending }),
+                 Math.max(0, kMaxDistanceAboveTerrain - distance - pending));
 
+    if (!running) cancelZoom();
+    if (step <= 0) return;
+    forgetOrbitPoint();
     if (running) {
       running.remaining += step;
       return;
     }
-    cancelZoom();
-    if (step <= 0) return;
     zoomAnimation.current = { direction, remaining: step, lastTime: performance.now() };
-    // preUpdate runs before Cesium checks for camera changes, so each move is handled in the same frame.
+    // preUpdate runs before Cesium checks for camera changes, so each move is drawn in the frame that makes it.
     removeZoomListener.current = viewer.scene.preUpdate.addEventListener(stepZoom);
   }, [cancelZoom, disabled, forgetOrbitPoint, measureZoom, stepZoom, viewer]);
 
