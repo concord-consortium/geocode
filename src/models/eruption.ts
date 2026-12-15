@@ -35,7 +35,7 @@ export const EruptionHistory = types.model("EruptionHistory", {
   eruptions: types.map(Eruption)
 })
 .views(self => ({
-  // Ids only ever increase, so insertion order is id order.
+  // Insertion order is id order.
   get orderedEruptions() {
     return Array.from(self.eruptions.values());
   },

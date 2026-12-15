@@ -40,7 +40,6 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     return autorun(() => {
       const { currentEruption, raster } = lavaSimulation;
 
-      // Requiring currentEruption keeps a change to the lava thickness between eruptions from redrawing the last grid.
       if (!currentEruption?.coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
 
       const oldLayer = oldLavaLayerRef.current;
