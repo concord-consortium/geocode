@@ -23,8 +23,8 @@ Panning is left out until its behavior is decided.
 ## The zoom buttons and the mouse wheel are one zoom
 
 The `+` and `−` buttons stop at the same limits as the wheel, measure their steps the same way, and move
-with the same eased motion. Each step is a share of the distance left to the limit, so steps shrink as the
-camera nears it.
+with a similar eased motion. Each step is a share of the distance to the ground, so steps shrink as the
+camera nears the ground and grow as it pulls away.
 
 **Why:** people switch between the buttons and the wheel, and a different limit or step on each looks like
 a bug.
@@ -62,10 +62,12 @@ point, even when a ridge now hides it. Anything else that changes the view (a pa
 button, the Ruler or a change of vertical exaggeration) forgets the point, and the next drag picks again.
 
 **Why:** the user chose that point by centering it. Picking again in the middle of a sequence of drags
-makes the view jump to whatever is now behind the ridge.
+would switch the pivot to the ridge that now hides the point.
 
 **Gave up:** a turn can carry the point out of sight, and the camera keeps turning around it anyway.
-Keeping the point in sight would need a line-of-sight check.
+Keeping the point in sight would need a line-of-sight check. Cesium also raises the camera on its own when
+more detailed terrain loads beneath it, which doesn't forget the point, so the next drag re-aims at it with
+a small jump. Forgetting it then would mean telling Cesium's camera moves apart from the app's.
 
 ## When turning brings the camera too close to the ground, it rises and keeps looking at the point
 
@@ -73,8 +75,8 @@ If a tilt or turn would put the camera below the minimum height above the ground
 straight up to that height and aims it at the point again. Each move still starts from where the drag
 began, so when the turn swings back over lower ground, the camera comes back down to its normal path.
 
-**Why:** keeping the point in view is what the user asked for. Cesium's own lift keeps the camera's distance
-to the point instead, which can drop it below the floor again and roll it.
+**Why:** keeping the point in view is what the user asked for. Cesium's own lift raises the camera without
+re-aiming it, so the point slides off center.
 
 **Gave up:** while raised, the camera is farther from the point and looks down more steeply than the drag
 alone would put it.

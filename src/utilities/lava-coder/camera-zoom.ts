@@ -1,6 +1,6 @@
 // Step sizes and limits for the zoom buttons. The limits match what Cesium's ScreenSpaceCameraController
-// does for the mouse wheel, and a step is a share of the distance left, as a wheel tick's is. Distances
-// are in meters along the camera's view direction.
+// does for the mouse wheel, and a step is a share of the distance to the ground, as a wheel tick's is.
+// Steps are in meters along the camera's view direction.
 
 // The share of the available distance that one button click travels.
 export const kZoomStepFraction = 0.2;
@@ -14,7 +14,6 @@ export function lookPointLimit(minimumZoomDistance: number, positionDotDirection
   return minimumZoomDistance * Math.min(Math.max(Math.abs(positionDotDirection), 0.25), 1);
 }
 
-// The travel for one click, a fraction of the distance still available.
 export function zoomClickStep({ available, fraction = kZoomStepFraction }: { available: number; fraction?: number }) {
   return fraction * Math.max(0, available);
 }
@@ -39,7 +38,7 @@ interface ILimitZoomInStepArgs {
 }
 
 // Why the camera works this way: docs/lavacoder/camera-principles.md
-// The longest travel in [0, requestedStep] that keeps the camera at least `minLookPointDistance` from
+// The longest travel in [0, requestedStep] whose end point keeps the camera at least `minLookPointDistance` from
 // the ground at screen center and at least `minClearance` above the ground beneath it. Ground of
 // unknown height counts as too close.
 export function limitZoomInStep(args: ILimitZoomInStepArgs) {
@@ -74,7 +73,7 @@ export function limitZoomInStep(args: ILimitZoomInStepArgs) {
 
 interface ILimitZoomOutStepArgs {
   requestedStep: number;
-  // distance to the ground at screen center, or undefined when the center ray misses the globe
+  // see ILimitZoomInStepArgs
   lookPointDistance: number | undefined;
   cameraHeight: number;
   maxDistance: number;

@@ -38,7 +38,7 @@ describe("getOrbitAngles", () => {
 });
 
 describe("raiseOrbitPosition", () => {
-  // A camera 1000 m south of the target, at 3000 m above the ellipsoid.
+  // A camera 1000 m south of the target, `height` above the ellipsoid.
   const southOf = (height: number) => {
     const p = offsetFrom(target, 0, -1000, 0);
     const c = ellipsoid.cartesianToCartographic(p);

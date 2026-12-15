@@ -67,7 +67,7 @@ LavaCoder is about the Big Island of Hawaiʻi:
 | Constraint | Value | Source |
 |---|---|---|
 | Simulation grid (elevation map) | lon -156.0 → -154.805, lat 18.909 → 20.268 | `src/simulations/lava-coder/lava-constants.ts:16-21` |
-| Eye height | clamped 1 km – 140 km | `src/hooks/lava-coder/use-camera-controls.ts:20-22` |
+| Eye height | clamped 1 km – 140 km | `src/hooks/lava-coder/use-camera-controls.ts` |
 | Pan / rotate / tilt | Cesium's default controls disabled; the app's own pan is unbounded | `use-camera-controls.ts` |
 
 The simulation covers a box of roughly 126 × 151 km and the camera starts over it, though nothing stops a
@@ -495,8 +495,7 @@ tradeoff:
 | 10 m (3DEP) | 189M | ~378 MB | no |
 
 **Tradeoffs.** By far the simplest to build and operate, with no infrastructure and no vendor. But it
-caps quality at roughly 30 m and adds tens of MB to the deployed bundle. `sampleTerrainMostDetailed`
-needs tile-availability metadata this provider does not expose, but nothing in the app calls it.
+caps quality at roughly 30 m and adds tens of MB to the deployed bundle.
 
 **Effort:** ~1–2 days.
 
