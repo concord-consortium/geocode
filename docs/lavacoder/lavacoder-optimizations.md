@@ -67,7 +67,7 @@ LavaCoder is about the Big Island of Hawaiʻi:
 | Constraint | Value | Source |
 |---|---|---|
 | Simulation grid (elevation map) | lon -156.0 → -154.805, lat 18.909 → 20.268 | `src/simulations/lava-coder/lava-constants.ts:16-21` |
-| Eye height | clamped 1 km – 140 km | `src/hooks/lava-coder/use-camera-controls.ts:20-22` |
+| Eye height | clamped 1 km – 140 km | `src/hooks/lava-coder/use-camera-controls.ts` |
 | Pan / rotate / tilt | Cesium's default controls disabled; the app's own pan is unbounded | `use-camera-controls.ts` |
 
 The simulation covers a box of roughly 126 × 151 km and the camera starts over it, though nothing stops a
@@ -440,12 +440,12 @@ So "drop Bing and fall back to the free Community tier" does not eliminate Ion o
 | Job | Where | Needs a global service? |
 |---|---|---|
 | Visual 3D relief | `src/hooks/lava-coder/use-cesium-viewer.ts:31` | yes, or a replacement mesh |
-| Camera zoom clamp (stay 1 km above ground) | `src/hooks/lava-coder/use-camera-controls.ts:201` | **no** |
-| Flag placement on the surface | `src/hooks/lava-coder/use-flag-locations.ts:37` | **no** |
+| Camera zoom clamp (stay 1 km above ground) | `src/hooks/lava-coder/use-camera-controls.ts` | **no** |
+| Flag placement on the surface | `src/hooks/lava-coder/use-flag-locations.ts` | **no** |
 
-The last two go through `getElevation()`, which calls `sampleTerrainMostDetailed` — fetching terrain
-tiles at maximum available detail on *every* zoom step and *every* flag drop. That is a meaningful
-share of the streaming bill spent on what are only point lookups.
+Neither of the last two makes a request of its own. The zoom clamp reads heights from the tiles already
+drawn for the view (`globe.getHeight`), and flags are clamped to the drawn ground. So the terrain service
+is used only for the visual relief.
 
 ### Choosing a source DEM
 
@@ -462,19 +462,7 @@ share of the streaming bill spent on what are only point lookups.
 ### Options under consideration
 
 Cesium will not consume a `.asc` directly; it wants tiles or a heightmap callback. That constraint
-shapes all three options.
-
-#### Move the point lookups to a local DEM
-
-Rewrite `getElevation()` as a bilinear sample into the raster the worker already loads
-(`src/simulations/lava-coder/raster.worker.ts`). Removes two of the three Ion terrain uses, and with
-them all per-zoom and per-flag network traffic. The lookups become synchronous and free.
-
-**Tradeoffs.** Partial — the visual mesh still comes from Ion, so the token stays. But it is the
-cheapest meaningful cut, it is independent of the other two options, and it is a prerequisite for the
-heightmap option below.
-
-**Effort:** ~1 day.
+shapes both options.
 
 #### Self-hosted quantized-mesh pyramid
 
@@ -507,23 +495,19 @@ tradeoff:
 | 10 m (3DEP) | 189M | ~378 MB | no |
 
 **Tradeoffs.** By far the simplest to build and operate, with no infrastructure and no vendor. But it
-caps quality at roughly 30 m and adds tens of MB to the deployed bundle. Note that
-`sampleTerrainMostDetailed` needs tile-availability metadata this provider does not expose, so it
-requires the local-DEM lookup option above as a prerequisite — which is a benefit, not a cost.
+caps quality at roughly 30 m and adds tens of MB to the deployed bundle.
 
-**Effort:** ~1–2 days on top of the local-DEM work.
+**Effort:** ~1–2 days.
 
 ### Comparison
 
 | | Removes Ion? | Quality ceiling | Infrastructure | Effort |
 |---|---|---|---|---|
-| Local DEM point lookups | partially | unchanged | none | ~1 day |
 | Quantized-mesh pyramid | fully | high (10 m) | S3/CloudFront + build pipeline | 2–4 days |
 | CustomHeightmapTerrainProvider | fully | medium (~30 m) | none | 1–2 days |
 
-The local-DEM lookup is worth doing regardless — it is cheap, independent, and a prerequisite for the
-third option. The real choice is between the pyramid (better quality, needs a pipeline) and the
-heightmap (simpler, capped at ~30 m).
+The choice is between the pyramid (better quality, needs a pipeline) and the heightmap (simpler, capped
+at ~30 m).
 
 ### Open questions
 

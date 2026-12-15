@@ -1,11 +1,14 @@
 import { Cartesian2, Cartesian3, Math as CSMath, HeadingPitchRange } from "@cesium/core";
-import { CesiumWidget } from "@cesium/engine";
+import { CameraEventType, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
-import { getCameraState } from "../../utilities/lava-coder/cesium-utils";
+import { raiseOrbitPosition } from "../../utilities/lava-coder/camera-orbit";
+import {
+  easedPortion, limitZoomInStep, limitZoomOutStep, lookPointLimit, zoomClickStep
+} from "../../utilities/lava-coder/camera-zoom";
+import { getCameraState, lookAtAndRelease, pickScreenCenter } from "../../utilities/lava-coder/cesium-utils";
 import { IOnDragArgs, useCesiumDragEvents } from "./use-cesium-drag-events";
-import { GetElevation } from "./use-terrain-provider";
 
 export type CameraMode = "pitch" | "heading" | "panning";
 
@@ -21,22 +24,58 @@ const kMinDistanceAboveTerrain = 1000;
 const kInitialCameraRange = 130000;
 const kMaxDistanceAboveTerrain = 140000;
 
+// The inputs Cesium zooms on, each with the event that starts it. Cesium gets its zoom inputs from this
+// list, and the hook listens for the same starts, so a new input can't skip forgetting the orbit point.
+const kCesiumZoomInputs = [
+  { input: CameraEventType.RIGHT_DRAG, start: ScreenSpaceEventType.RIGHT_DOWN },
+  { input: CameraEventType.WHEEL, start: ScreenSpaceEventType.WHEEL },
+  { input: CameraEventType.PINCH, start: ScreenSpaceEventType.PINCH_START }
+];
+
 function getAngleFromCenter(pos: Cartesian2, center: Cartesian2) {
   return Math.atan2(pos.y - center.y, pos.x - center.x);
 }
 
+type ZoomDirection = "in" | "out";
+
+interface IZoomAnimation {
+  direction: ZoomDirection;
+  // meters still to travel
+  remaining: number;
+  lastTime: number;
+}
+
+const scratchUnitPosition = new Cartesian3();
+const scratchZoomPosition = new Cartesian3();
+
 interface IUseCameraControlsProps {
   disabled: boolean;
-  getElevation: GetElevation;
   verticalExaggeration: number;
   viewer: CesiumWidget | null;
 }
 
-export function useCameraControls({ viewer, verticalExaggeration, disabled, getElevation }: IUseCameraControlsProps) {
+export function useCameraControls({ viewer, verticalExaggeration, disabled }: IUseCameraControlsProps) {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>(kDefaultCameraMode);
   const animationInterval = useRef<number | null>(null);
   const cameraChangeReceivers = useRef<Map<string, () => void>>(new Map());
+  // The point tilt and rotate drags turn the camera around. It is kept across those drags, even when
+  // the ground hides it, and forgotten when anything else changes the view.
+  const orbitPoint = useRef<Cartesian3 | null>(null);
+
+  const forgetOrbitPoint = useCallback(() => {
+    orbitPoint.current = null;
+  }, []);
+
+  // The running zoom button animation, and the function that removes its frame listener.
+  const zoomAnimation = useRef<IZoomAnimation | null>(null);
+  const removeZoomListener = useRef<(() => void) | null>(null);
+
+  const cancelZoom = useCallback(() => {
+    zoomAnimation.current = null;
+    removeZoomListener.current?.();
+    removeZoomListener.current = null;
+  }, []);
 
   // Cesium doesn't always send a camera changed event for client-triggered changes,
   // so we provide our own mechanism to listen for camera changes.
@@ -68,19 +107,43 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
     };
   }, [notifyCameraChange, viewer]);
 
+  // Why the camera works this way: docs/lavacoder/camera-principles.md
+  // Moves the camera to `offset` from `target`, as camera.lookAt does. If that is too close to the ground,
+  // raises the camera straight up and aims it at the target again, so Cesium doesn't have to lift it.
+  const orbitCamera = useCallback((target: Cartesian3, offset: HeadingPitchRange) => {
+    if (!viewer) return;
+
+    const { camera, scene } = viewer;
+    lookAtAndRelease(camera, target, offset);
+    const pose = raiseOrbitPosition({
+      target,
+      position: camera.positionWC,
+      groundHeight: scene.globe.getHeight(camera.positionCartographic),
+      minClearance: kMinDistanceAboveTerrain
+    });
+    if (pose) {
+      camera.setView({ destination: pose.position, orientation: { direction: pose.direction, up: pose.up } });
+    }
+  }, [viewer]);
+
   const setDefaultCameraView = useCallback(() => {
     if (!viewer) return;
 
+    forgetOrbitPoint();
+    cancelZoom();
     const { camera } = viewer;
-    camera.lookAt(
+    lookAtAndRelease(camera,
       Cartesian3.fromDegrees(kInitialLookAtLng, kInitialLookAtLat),
       new HeadingPitchRange(kInitialCameraHeading, kInitialCameraPitch, kInitialCameraRange)
     );
     notifyCameraChange();
-  }, [notifyCameraChange, viewer]);
+  }, [cancelZoom, forgetOrbitPoint, notifyCameraChange, viewer]);
 
   const animateToCameraPitch = useCallback((pitch: number, exaggeration: number, isTemporary: boolean) => {
     if (!viewer) return;
+
+    forgetOrbitPoint();
+    cancelZoom();
 
     const kAnimationSteps = 20;
     const kAnimationFrame = 30; // ms per frame
@@ -113,14 +176,14 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
       else {
         uiStore.setTempVerticalExaggeration(currentExaggeration);
       }
-      viewer.camera.lookAt(target, new HeadingPitchRange(
+      orbitCamera(target, new HeadingPitchRange(
         initialHeading,
         currentPitch,
         initialRange
       ));
       notifyCameraChange();
     }, kAnimationFrame);
-  }, [notifyCameraChange, viewer]);
+  }, [cancelZoom, forgetOrbitPoint, notifyCameraChange, orbitCamera, viewer]);
 
   useEffect(() => {
     return () => {
@@ -149,37 +212,35 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
   const handleRotateHeading = useCallback(({ startPosition, position, initialCameraState }: IOnDragArgs) => {
     if (!viewer || disabled) return;
 
-    const { camera } = viewer;
     const { center, target, initialHeading, initialPitch, initialRange } = initialCameraState;
 
     const prevAngle = getAngleFromCenter(startPosition, center);
     const currAngle = getAngleFromCenter(position, center);
     const deltaTheta = currAngle - prevAngle; // Radians, positive is CCW
 
-    camera.lookAt(target, new HeadingPitchRange(
+    orbitCamera(target, new HeadingPitchRange(
       initialHeading - deltaTheta,
       initialPitch,
       initialRange
     ));
     notifyCameraChange();
-  }, [notifyCameraChange, disabled, viewer]);
+  }, [notifyCameraChange, disabled, orbitCamera, viewer]);
 
   const handleRotatePitch = useCallback(({ dyTotal, initialCameraState }: IOnDragArgs) => {
     if (!viewer || disabled) return;
 
-    const { camera } = viewer;
     const { target, initialHeading, initialPitch, initialRange } = initialCameraState;
 
     const pitchFactor = 0.01;
 
-    camera.lookAt(target, new HeadingPitchRange(
+    orbitCamera(target, new HeadingPitchRange(
       initialHeading,
       // -89 to avoid discontinuity at -90 degrees pitch
       CSMath.clamp(initialPitch - dyTotal * pitchFactor, kMinCameraPitch, kMaxCameraPitch),
       initialRange
     ));
     notifyCameraChange();
-  }, [notifyCameraChange, disabled, viewer]);
+  }, [notifyCameraChange, disabled, orbitCamera, viewer]);
 
   const dragHandlers: Record<CameraMode, (args: IOnDragArgs) => void> = {
     panning: handlePan,
@@ -188,44 +249,141 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
   };
   const handleDrag = dragHandlers[cameraMode];
 
-  useCesiumDragEvents(viewer, handleDrag);
-
-  function cameraZoomRate() {
+  // A pan forgets the orbit point. Tilt and rotate turn around the remembered point, or pick the ground at
+  // screen center and remember it.
+  const handleDragStart = useCallback(() => {
     if (!viewer) return;
-    const cameraPos = viewer.camera.positionCartographic;
-    return cameraPos.height / 5;
-  }
 
-  async function zoomIn() {
-    let moveDist = cameraZoomRate();
-    if (!viewer || !moveDist || disabled) return;
+    cancelZoom();
+    if (cameraMode === "panning") {
+      forgetOrbitPoint();
+      return getCameraState(viewer);
+    }
+    const state = getCameraState(viewer, orbitPoint.current ?? undefined);
+    if (state) orbitPoint.current = state.target;
+    return state;
+  }, [cameraMode, cancelZoom, forgetOrbitPoint, viewer]);
 
-    // Sample the terrain at the camera's lat/lon
-    const terrainProvider = viewer.terrainProvider;
-    if (!terrainProvider) return;
+  useCesiumDragEvents(viewer, handleDrag, handleDragStart);
 
-    // positionCartographic is in radians, but getElevation expects degrees
-    const cameraPos = viewer.camera.positionCartographic;
-    const elevation = await getElevation(
-      CSMath.toDegrees(cameraPos.longitude),
-      CSMath.toDegrees(cameraPos.latitude)
-    );
-    const terrainHeight = (elevation ?? 0) * verticalExaggeration;
+  // The remembered point is at the exaggerated ground height, so a new exaggeration invalidates it.
+  useEffect(() => {
+    forgetOrbitPoint();
+  }, [forgetOrbitPoint, verticalExaggeration]);
 
-    moveDist = Math.max(0, Math.min(moveDist, cameraPos.height - (terrainHeight + kMinDistanceAboveTerrain)));
-    viewer.camera.moveForward(moveDist);
+  // Cesium's own zoom takes over from the app's: it forgets the orbit point and stops a button zoom.
+  useEffect(() => {
+    if (!viewer) return;
+
+    const handleCesiumZoomStart = () => {
+      forgetOrbitPoint();
+      cancelZoom();
+    };
+    const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
+    kCesiumZoomInputs.forEach(({ start }) => handler.setInputAction(handleCesiumZoomStart, start));
+    return () => {
+      handler.destroy();
+    };
+  }, [cancelZoom, forgetOrbitPoint, viewer]);
+
+  // What the zoom limits are measured against: the distance to the ground at screen center (undefined
+  // when the center ray misses the globe), the camera's height, and how close the camera may come to
+  // that ground.
+  const measureZoom = useCallback((widget: CesiumWidget) => {
+    const { camera } = widget;
+    const { point } = pickScreenCenter(widget);
+    const lookPointDistance = point ? Cartesian3.distance(point, camera.positionWC) : undefined;
+    const unitPosition = Cartesian3.normalize(camera.positionWC, scratchUnitPosition);
+    const minLookPointDistance =
+      lookPointLimit(kMinDistanceAboveTerrain, Cartesian3.dot(unitPosition, camera.directionWC));
+    return { lookPointDistance, cameraHeight: camera.positionCartographic.height, minLookPointDistance };
+  }, []);
+
+  // Moves the camera for one frame of the zoom animation, checking the limits again for this frame.
+  // Only a frame that moves the camera forgets the orbit point.
+  const stepZoom = useCallback(() => {
+    const animation = zoomAnimation.current;
+    if (!viewer || !animation) return;
+
+    const { camera, scene } = viewer;
+    const now = performance.now();
+    const requested = easedPortion(animation.remaining, now - animation.lastTime);
+    if (requested <= 0) return;
+
+    const { lookPointDistance, cameraHeight, minLookPointDistance } = measureZoom(viewer);
+    let travel: number;
+    if (animation.direction === "in") {
+      const { globe } = scene;
+      // the camera's height above the ground beneath it after moving `t` forward
+      const clearanceAt = (t: number) => {
+        const position = Cartesian3.multiplyByScalar(camera.directionWC, t, scratchZoomPosition);
+        Cartesian3.add(camera.positionWC, position, position);
+        const cartographic = globe.ellipsoid.cartesianToCartographic(position);
+        const groundHeight = cartographic && globe.getHeight(cartographic);
+        return groundHeight === undefined ? undefined : cartographic.height - groundHeight;
+      };
+      travel = limitZoomInStep({
+        requestedStep: requested, lookPointDistance, minLookPointDistance, clearanceAt,
+        minClearance: kMinDistanceAboveTerrain
+      });
+      if (travel > 0) {
+        forgetOrbitPoint();
+        camera.moveForward(travel);
+      }
+    }
+    else {
+      travel = limitZoomOutStep({
+        requestedStep: requested, lookPointDistance, cameraHeight, maxDistance: kMaxDistanceAboveTerrain
+      });
+      if (travel > 0) {
+        forgetOrbitPoint();
+        camera.moveBackward(travel);
+      }
+    }
     notifyCameraChange();
-  }
 
-  function zoomOut() {
-    let moveDist = cameraZoomRate();
-    if (!viewer || !moveDist || disabled) return;
+    animation.remaining -= requested;
+    animation.lastTime = now;
+    // A shortened step means the camera reached a limit or ground of unknown height.
+    if (travel < requested || animation.remaining <= 0) cancelZoom();
+  }, [cancelZoom, forgetOrbitPoint, measureZoom, notifyCameraChange, viewer]);
 
-    const cameraPos = viewer.camera.positionCartographic;
-    moveDist = Math.min(moveDist, kMaxDistanceAboveTerrain - cameraPos.height);
-    viewer.camera.moveBackward(moveDist);
-    notifyCameraChange();
-  }
+  // A click adds a step to the running animation if it goes the same way, and otherwise starts a new
+  // one. Steps count the travel still pending, so fast clicks can't overshoot.
+  const zoom = useCallback((direction: ZoomDirection) => {
+    if (!viewer || disabled) return;
+
+    const { lookPointDistance, cameraHeight, minLookPointDistance } = measureZoom(viewer);
+    const distance = lookPointDistance ?? cameraHeight;
+    const running = zoomAnimation.current?.direction === direction ? zoomAnimation.current : null;
+    const pending = running?.remaining ?? 0;
+    const step = direction === "in"
+      ? zoomClickStep({ available: distance - pending - minLookPointDistance })
+      : Math.min(zoomClickStep({ available: distance + pending }),
+                 Math.max(0, kMaxDistanceAboveTerrain - distance - pending));
+
+    if (!running) cancelZoom();
+    if (step <= 0) return;
+    if (running) {
+      running.remaining += step;
+      return;
+    }
+    zoomAnimation.current = { direction, remaining: step, lastTime: performance.now() };
+    // preUpdate runs before Cesium checks for camera changes, so each move is drawn in the frame that makes it.
+    removeZoomListener.current = viewer.scene.preUpdate.addEventListener(stepZoom);
+  }, [cancelZoom, disabled, measureZoom, stepZoom, viewer]);
+
+  const zoomIn = useCallback(() => zoom("in"), [zoom]);
+  const zoomOut = useCallback(() => zoom("out"), [zoom]);
+
+  // Stop a running zoom when the simulation starts, and when the viewer changes or goes away.
+  useEffect(() => {
+    if (disabled) cancelZoom();
+  }, [cancelZoom, disabled]);
+
+  useEffect(() => {
+    return () => cancelZoom();
+  }, [cancelZoom, viewer]);
 
   useEffect(() => {
     if (viewer) {
@@ -241,6 +399,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled, getE
       controller.enableTranslate = false;
       // ...except for zoom, which we enable and constrain
       controller.enableZoom = true;
+      controller.zoomEventTypes = kCesiumZoomInputs.map(({ input }) => input);
       controller.minimumZoomDistance = kMinDistanceAboveTerrain;
       controller.maximumZoomDistance = kMaxDistanceAboveTerrain;
     }
