@@ -300,6 +300,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
   }, []);
 
   // Moves the camera for one frame of the zoom animation, checking the limits again for this frame.
+  // Only a frame that moves the camera forgets the orbit point.
   const stepZoom = useCallback(() => {
     const animation = zoomAnimation.current;
     if (!viewer || !animation) return;
@@ -325,13 +326,19 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
         requestedStep: requested, lookPointDistance, minLookPointDistance, clearanceAt,
         minClearance: kMinDistanceAboveTerrain
       });
-      if (travel > 0) camera.moveForward(travel);
+      if (travel > 0) {
+        forgetOrbitPoint();
+        camera.moveForward(travel);
+      }
     }
     else {
       travel = limitZoomOutStep({
         requestedStep: requested, lookPointDistance, cameraHeight, maxDistance: kMaxDistanceAboveTerrain
       });
-      if (travel > 0) camera.moveBackward(travel);
+      if (travel > 0) {
+        forgetOrbitPoint();
+        camera.moveBackward(travel);
+      }
     }
     notifyCameraChange();
 
@@ -339,11 +346,10 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     animation.lastTime = now;
     // A shortened step means the camera reached a limit or ground of unknown height.
     if (travel < requested || animation.remaining <= 0) cancelZoom();
-  }, [cancelZoom, measureZoom, notifyCameraChange, viewer]);
+  }, [cancelZoom, forgetOrbitPoint, measureZoom, notifyCameraChange, viewer]);
 
   // A click adds a step to the running animation if it goes the same way, and otherwise starts a new
-  // one. Steps count the travel still pending, so fast clicks can't overshoot. A click that can't move
-  // the camera keeps the orbit point.
+  // one. Steps count the travel still pending, so fast clicks can't overshoot.
   const zoom = useCallback((direction: ZoomDirection) => {
     if (!viewer || disabled) return;
 
@@ -358,7 +364,6 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
 
     if (!running) cancelZoom();
     if (step <= 0) return;
-    forgetOrbitPoint();
     if (running) {
       running.remaining += step;
       return;
@@ -366,7 +371,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     zoomAnimation.current = { direction, remaining: step, lastTime: performance.now() };
     // preUpdate runs before Cesium checks for camera changes, so each move is drawn in the frame that makes it.
     removeZoomListener.current = viewer.scene.preUpdate.addEventListener(stepZoom);
-  }, [cancelZoom, disabled, forgetOrbitPoint, measureZoom, stepZoom, viewer]);
+  }, [cancelZoom, disabled, measureZoom, stepZoom, viewer]);
 
   const zoomIn = useCallback(() => zoom("in"), [zoom]);
   const zoomOut = useCallback(() => zoom("out"), [zoom]);

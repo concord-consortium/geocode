@@ -114,6 +114,15 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
+// Runs one long frame of a zoom animation, long enough to finish the click's travel.
+function runZoom(s: ReturnType<typeof setup>, direction: "in" | "out") {
+  const now = jest.spyOn(performance, "now").mockReturnValue(1000);
+  act(() => (direction === "in" ? s.controls().zoomIn() : s.controls().zoomOut()));
+  now.mockReturnValue(11000);
+  act(() => { s.scene.preUpdate.raiseEvent(); });
+  now.mockRestore();
+}
+
 describe("useCameraControls orbit point", () => {
   function tiltSetup() {
     const s = setup();
@@ -132,7 +141,10 @@ describe("useCameraControls orbit point", () => {
     ["a right-drag zoom", () => fire(ScreenSpaceEventType.RIGHT_DOWN)],
     ["a wheel zoom", () => fire(ScreenSpaceEventType.WHEEL, 100)],
     ["a pinch zoom", () => fire(ScreenSpaceEventType.PINCH_START)],
-    ["a + click", s => act(() => s.controls().zoomIn())],
+    ["a + click", s => {
+      s.state.groundHeight = () => 0;
+      runZoom(s, "in");
+    }],
     ["the Home button", s => act(() => s.controls().setDefaultCameraView())],
     ["a change of exaggeration", s => s.setExaggeration(2)],
     ["a pan", s => {
@@ -155,6 +167,16 @@ describe("useCameraControls orbit point", () => {
     s.state.ground = Cartesian3.fromDegrees(-155.45, 20.4, 0);
     act(() => s.controls().zoomOut());
     expect(s.scene.preUpdate.numberOfListeners).toBe(0);
+    expect(drag(s)).toBe(groundA);
+  });
+
+  it("keeps the point when a zoom ends without moving", () => {
+    const s = tiltSetup();
+    expect(drag(s)).toBe(groundA);
+    s.state.ground = groundB;
+    // the ground ahead has no known height, so the first frame can't move
+    runZoom(s, "in");
+    expect(s.camera.moveForward).not.toHaveBeenCalled();
     expect(drag(s)).toBe(groundA);
   });
 
@@ -196,14 +218,6 @@ describe("useCameraControls button zoom", () => {
     expect(s.camera.moveForward).not.toHaveBeenCalled();
     expect(s.scene.preUpdate.numberOfListeners).toBe(0);
   });
-
-  // Runs one long frame of a zoom animation, long enough to finish the click's travel.
-  function runZoom(s: ReturnType<typeof setup>, direction: "in" | "out") {
-    const now = jest.spyOn(performance, "now").mockReturnValue(1000);
-    act(() => (direction === "in" ? s.controls().zoomIn() : s.controls().zoomOut()));
-    now.mockReturnValue(11000);
-    act(() => { s.scene.preUpdate.raiseEvent(); });
-  }
 
   it("stops above the ground where the camera ends up, not the ground it starts over", () => {
     const s = setup();
