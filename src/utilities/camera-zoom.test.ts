@@ -78,6 +78,11 @@ describe("limitZoomInStep", () => {
     expect(limitZoomInStep({ ...base, requestedStep: 500, lookPointDistance: 20000, clearanceAt: () => 900 })).toBe(0);
   });
 
+  it("doesn't move from below the floor into a dip ahead", () => {
+    const dipAhead = (d: number) => d > 200 && d < 300 ? 1200 : 900;
+    expect(limitZoomInStep({ ...base, requestedStep: 500, lookPointDistance: 20000, clearanceAt: dipAhead })).toBe(0);
+  });
+
   it("doesn't move when the height is unknown", () => {
     expect(limitZoomInStep({ ...base, requestedStep: 500, lookPointDistance: 20000, clearanceAt: () => undefined }))
       .toBe(0);
