@@ -173,8 +173,8 @@ export const LavaSimulationStore = types
       eruption.setComplete();
       self.currentEruption = undefined;
     },
-    countCoveredCells(grid: number[][]) {
-      self.currentEruption?.setCoveredCells(countCoveredCells(grid));
+    countCoveredCells(grid?: number[][]) {
+      if (grid) self.currentEruption?.setCoveredCells(countCoveredCells(grid));
     },
     countVoggedCells(grid: number[][]) {
       self.voggedCells = countCoveredCells(grid);
@@ -243,6 +243,11 @@ export const LavaSimulationStore = types
       self.setVentLocation(defaultVentLatitude, defaultVentLongitude);
       self.setWindPattern(null);
       self.parameterSet = false;
+    },
+    updateEruption(pulseCount: number, complete?: boolean) {
+      self.currentEruption?.setPulseCount(pulseCount);
+      self.countCoveredCells(lavaElevations);
+      if (complete) self.completeEruption();
     }
   }))
   .actions((self) => ({
@@ -282,15 +287,11 @@ export const LavaSimulationStore = types
           try {
             const { complete, status } = e.data;
             if (status === "updatedGrid") {
-              self.currentEruption?.setPulseCount(e.data.pulseCount);
               lavaElevations = e.data.grid;
               gridBounds = e.data.gridBounds;
-              self.countCoveredCells(e.data.grid);
+              self.updateEruption(e.data.pulseCount, complete);
 
-              if (complete) {
-                self.completeEruption();
-                completeSim();
-              }
+              if (complete) completeSim();
             } else if (status === "step") {
               const stepDuration = Date.now() - lastStepTime;
               lastStepTime = Date.now();

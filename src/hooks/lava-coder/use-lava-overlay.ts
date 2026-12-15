@@ -57,6 +57,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   // Keep one layer per completed eruption, in the style its role calls for.
   // This runs when an eruption starts or completes and when the selection changes.
   // It must not read an eruption's coveredCells, or it would run on every simulation frame.
+  // Note: If performance suffers with too many background eruptions, try combining them all into one layer.
   useEffect(() => {
     if (!viewer) return;
 
