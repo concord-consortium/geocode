@@ -83,7 +83,7 @@ type CameraControls = ReturnType<typeof useCameraControls>;
 function TestCameraControls(props: {
   viewer: CesiumWidget; verticalExaggeration: number; onRender: (controls: CameraControls) => void
 }) {
-  const controls = useCameraControls({ viewer: props.viewer, verticalExaggeration: props.verticalExaggeration, disabled: false });
+  const controls = useCameraControls({ viewer: props.viewer, verticalExaggeration: props.verticalExaggeration });
   props.onRender(controls);
   return null;
 }
