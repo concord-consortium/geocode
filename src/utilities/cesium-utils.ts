@@ -31,8 +31,10 @@ export function pickScreenCenter(viewer: CesiumWidget): { center: Cartesian2; po
 }
 
 // The camera's position relative to the point it orbits: `target` if given, and otherwise the ground at
-// screen center. The angles are the ones at which camera.lookAt(target, ...) puts the camera where it is
-// now. They are measured at the target, not at the camera, so the first orbit move doesn't jump.
+// screen center. camera.lookAt places the camera by heading, pitch and range around the target, measured
+// in the target's frame, so these angles are measured there too, and lookAt with them puts the camera
+// exactly where it is. They aren't camera.heading and camera.pitch, which say where the camera points,
+// measured at the camera; the two differ by about range / Earth's radius.
 export function getCameraState(viewer: CesiumWidget | null, target?: Cartesian3): ICameraState | undefined {
   if (!viewer) return;
 
