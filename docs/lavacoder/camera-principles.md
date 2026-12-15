@@ -36,7 +36,7 @@ input handling and couldn't be unit tested.
 ## Zoom limits use only terrain that is already loaded
 
 The limits read the heights of the terrain Cesium has already drawn. They never ask a terrain service for
-a height. Where no terrain is loaded, the height counts as unknown, and the zoom doesn't move into it.
+a height. Where no terrain is loaded, the zoom buttons count the height as unknown and don't move into it.
 
 **Why:** a request delays the zoom until it returns, and it spends the terrain service's quota.
 
@@ -46,7 +46,8 @@ by the difference.
 ## The app never leaves Cesium in look-at mode
 
 Every time the app aims the camera at a point, it clears the look-at transform right after. The camera
-never rolls, and only the user's tilt and turn change its angle.
+never rolls, and its heading and pitch change only when the app sets them, never as a side effect of
+Cesium's zoom or lift.
 
 **Why:** while a look-at transform is set, Cesium's camera controller ignores the globe. It measures zoom
 against the look-at point instead of the ground, and when it lifts the camera off the ground it re-aims the
@@ -72,8 +73,8 @@ If a tilt or turn would put the camera below the minimum height above the ground
 straight up to that height and aims it at the point again. Each move still starts from where the drag
 began, so when the turn swings back over lower ground, the camera comes back down to its normal path.
 
-**Why:** keeping the point in view is what the user asked for. Cesium's own lift kept the camera's distance
-to the point instead, which could drop it below the floor again and roll it.
+**Why:** keeping the point in view is what the user asked for. Cesium's own lift keeps the camera's distance
+to the point instead, which can drop it below the floor again and roll it.
 
 **Gave up:** while raised, the camera is farther from the point and looks down more steeply than the drag
 alone would put it.

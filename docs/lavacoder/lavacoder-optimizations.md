@@ -464,9 +464,8 @@ drawn for the view (`globe.getHeight`), and flags are clamped to the drawn groun
 Cesium will not consume a `.asc` directly; it wants tiles or a heightmap callback. That constraint
 shapes both options.
 
-Moving the point lookups to a local DEM used to be a third option. The zoom clamp and flag placement
-fetched terrain tiles at full detail on every `+` click and every flag drop. Both now use the ground
-Cesium has already drawn, so there is nothing left to move.
+Moving point lookups to a local DEM isn't needed: the zoom clamp and flag placement read the ground
+Cesium has already drawn and make no terrain requests.
 
 #### Self-hosted quantized-mesh pyramid
 
@@ -500,7 +499,7 @@ tradeoff:
 
 **Tradeoffs.** By far the simplest to build and operate, with no infrastructure and no vendor. But it
 caps quality at roughly 30 m and adds tens of MB to the deployed bundle. `sampleTerrainMostDetailed`
-needs tile-availability metadata this provider does not expose, but nothing in the app calls it any more.
+needs tile-availability metadata this provider does not expose, but nothing in the app calls it.
 
 **Effort:** ~1–2 days.
 

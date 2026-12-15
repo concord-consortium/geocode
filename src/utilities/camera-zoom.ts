@@ -1,6 +1,6 @@
-// Step sizes and limits for the zoom buttons. They match what Cesium's ScreenSpaceCameraController does
-// for the mouse wheel, so the buttons and the wheel zoom alike. Distances are in meters along the
-// camera's view direction.
+// Step sizes and limits for the zoom buttons. The limits match what Cesium's ScreenSpaceCameraController
+// does for the mouse wheel, and a step is a share of the distance left, as a wheel tick's is. Distances
+// are in meters along the camera's view direction.
 
 // The share of the available distance that one button click travels.
 export const kZoomStepFraction = 0.2;

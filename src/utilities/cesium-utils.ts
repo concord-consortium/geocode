@@ -4,10 +4,7 @@ import { getOrbitAngles } from "./camera-orbit";
 
 // Why the camera works this way: docs/lavacoder/camera-principles.md
 // Points the camera at `target` from `offset`, then clears the look-at transform that `lookAt` leaves
-// behind. The camera keeps its position and orientation. While a look-at transform is set, Cesium's
-// camera controller ignores the globe: it measures wheel zoom against the target instead of the
-// ground, and when it lifts the camera off the ground it re-aims the camera at the target, which can
-// change its heading and pitch or roll it upside down.
+// behind. The camera keeps its position and orientation.
 export function lookAtAndRelease(camera: Camera, target: Cartesian3, offset: HeadingPitchRange) {
   camera.lookAt(target, offset);
   camera.lookAtTransform(Matrix4.IDENTITY);
