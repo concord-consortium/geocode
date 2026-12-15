@@ -2,47 +2,151 @@ import { Rectangle } from "@cesium/core";
 import { CesiumWidget, ImageryLayer, SingleTileImageryProvider } from "@cesium/engine";
 import { autorun, reaction } from "mobx";
 import { useEffect, useRef } from "react";
-import { gridBounds, lavaElevations, lavaSimulation } from "../../stores/lava-simulation-store";
-import { visualizeLava } from "./visualize-lava";
+import { eruptionFootprints, gridBounds, lavaElevations, lavaSimulation } from "../../stores/lava-simulation-store";
+import { GridBounds, LavaRenderStyle } from "../../types/lava-coder/lava-coder-types";
+import { visualizeLava } from "../../utilities/lava-coder/visualize-lava";
+
+interface CompletedEruptionLayer {
+  layer: ImageryLayer;
+  style: LavaRenderStyle;
+}
+
+// The provider is created synchronously so the layer is ready when it is added. Cesium only partly removes a layer that
+// became ready after it was added, which leaves its image on the terrain.
+function createLavaLayer(url: string, grid: number[][], bounds: GridBounds) {
+  return new ImageryLayer(new SingleTileImageryProvider({
+    url,
+    tileWidth: grid[0].length,
+    tileHeight: grid.length,
+    rectangle: Rectangle.fromDegrees(bounds.west, bounds.south, bounds.east, bounds.north)
+  }));
+}
+
+// Layers are removed without being destroyed. Cesium throws while rendering if a layer is destroyed while its imagery
+// is still loading, and there's no advantage to destroying a layer rather than removing it.
+function removeLavaLayer(viewer: CesiumWidget, layer: ImageryLayer | null) {
+  if (layer) viewer.imageryLayers.remove(layer, false);
+}
 
 export function useLavaOverlay(viewer: CesiumWidget | null) {
   const lavaLayerRef = useRef<ImageryLayer | null>(null);
   // Two layers are displayed to avoid flickering. A layer is only removed when it is the third oldest.
   // This works as long as the lava always expands. If it ever contracts, this will display incorrectly.
   const oldLavaLayerRef = useRef<ImageryLayer | null>(null);
+  const completedLayersRef = useRef(new Map<number, CompletedEruptionLayer>());
 
-  // Update the lava display
+  // Draw the eruption in progress from the live grid.
   useEffect(() => {
     return autorun(() => {
-      const { coveredCells, raster } = lavaSimulation;
+      const { currentEruption, raster } = lavaSimulation;
 
-      if (!coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
+      if (!currentEruption?.coveredCells || !lavaElevations || !gridBounds || !raster || !viewer) return;
 
       const oldLayer = oldLavaLayerRef.current;
       oldLavaLayerRef.current = lavaLayerRef.current;
 
-      const url = visualizeLava(lavaElevations);
-      lavaLayerRef.current = ImageryLayer.fromProviderAsync(
-        SingleTileImageryProvider.fromUrl(url, {
-          rectangle: Rectangle.fromDegrees(gridBounds.west, gridBounds.south, gridBounds.east, gridBounds.north)
-        })
-      );
+      const url = visualizeLava(lavaElevations, currentEruption.residual);
+      lavaLayerRef.current = createLavaLayer(url, lavaElevations, gridBounds);
 
-      if (lavaLayerRef.current) viewer.imageryLayers.add(lavaLayerRef.current);
-      // When the lava and vog are rendered at the same time, we might need to not destroy the old layer when removing
-      // it. Destroying it can cause a crash when the user moves the camera.
-      if (oldLayer) viewer.imageryLayers.remove(oldLayer, true);
+      viewer.imageryLayers.add(lavaLayerRef.current);
+      removeLavaLayer(viewer, oldLayer);
     });
   }, [viewer]);
 
-  // Remove the old lava layers when a new simulation starts (indicated by a new worker)
+  // Keep one layer per completed eruption, in the style its role calls for.
+  // This runs when an eruption starts or completes and when the selection changes.
+  // It must not read an eruption's coveredCells, or it would run on every simulation frame.
+  // Note: If performance suffers with too many background eruptions, try combining them all into one layer.
+  useEffect(() => {
+    if (!viewer) return;
+
+    const completedLayers = completedLayersRef.current;
+    const stopWaitingToRemove = new Set<() => void>();
+
+    // Replaced layers stay until the terrain has loaded their replacements, so the lava doesn't flicker.
+    const removeOnceReplacementsLoad = (replacedLayers: (ImageryLayer | null)[]) => {
+      const stopWaiting = viewer.scene.globe.tileLoadProgressEvent.addEventListener((loadQueueLength: number) => {
+        if (loadQueueLength > 0) return;
+        stopWaiting();
+        stopWaitingToRemove.delete(stopWaiting);
+        replacedLayers.forEach(layer => removeLavaLayer(viewer, layer));
+      });
+      stopWaitingToRemove.add(stopWaiting);
+    };
+
+    const dispose = autorun(() => {
+      const { currentEruption, eruptionHistory, foregroundEruption } = lavaSimulation;
+      const replacedLayers: (ImageryLayer | null)[] = [];
+
+      // Determine the style for each completed eruption.
+      const styles = new Map<number, LavaRenderStyle>();
+      eruptionHistory.completedEruptions.forEach(eruption => {
+        styles.set(eruption.id, eruption === foregroundEruption ? "foreground" : "background");
+      });
+
+      // Stop tracking old layers with styles that don't match. Layers of eruptions that are gone are removed now.
+      completedLayers.forEach(({ layer, style }, id) => {
+        const newStyle = styles.get(id);
+        if (newStyle === style) return;
+
+        completedLayers.delete(id);
+        if (newStyle) {
+          replacedLayers.push(layer);
+        } else {
+          removeLavaLayer(viewer, layer);
+        }
+      });
+
+      // Add layers for completed eruptions not showing a layer with the correct style.
+      let layerAdded = false;
+      eruptionHistory.completedEruptions.forEach(eruption => {
+        const footprint = eruptionFootprints.get(eruption.id);
+        const style = styles.get(eruption.id);
+        if (completedLayers.has(eruption.id) || !footprint || !style) return;
+
+        const url = footprint.imageUrls[style] ?? visualizeLava(footprint.grid, eruption.residual, style);
+        footprint.imageUrls[style] = url;
+        const layer = createLavaLayer(url, footprint.grid, footprint.bounds);
+        viewer.imageryLayers.add(layer);
+        completedLayers.set(eruption.id, { layer, style });
+        layerAdded = true;
+      });
+
+      const foregroundLayer = foregroundEruption && completedLayers.get(foregroundEruption.id)?.layer;
+      if (foregroundLayer) viewer.imageryLayers.raiseToTop(foregroundLayer);
+
+      // The eruption that just completed now has a foreground layer, so its in-progress layers can go.
+      if (!currentEruption) {
+        replacedLayers.push(lavaLayerRef.current, oldLavaLayerRef.current);
+        // Clear the refs so they are not immediately removed if the following useEffect triggers.
+        lavaLayerRef.current = null;
+        oldLavaLayerRef.current = null;
+      }
+
+      if (layerAdded) {
+        removeOnceReplacementsLoad(replacedLayers);
+      } else {
+        replacedLayers.forEach(layer => removeLavaLayer(viewer, layer));
+      }
+    });
+
+    return () => {
+      dispose();
+      stopWaitingToRemove.forEach(stopWaiting => stopWaiting());
+      completedLayers.clear();
+    };
+  }, [viewer]);
+
+  // Remove the in-progress lava layers when a new simulation starts (indicated by a new worker).
   useEffect(() => {
     return reaction(
       () => lavaSimulation.lavaWorker,
       () => {
         if (!viewer) return;
-        if (lavaLayerRef.current) viewer.imageryLayers.remove(lavaLayerRef.current, true);
-        if (oldLavaLayerRef.current) viewer.imageryLayers.remove(oldLavaLayerRef.current, true);
+        removeLavaLayer(viewer, lavaLayerRef.current);
+        removeLavaLayer(viewer, oldLavaLayerRef.current);
+        lavaLayerRef.current = null;
+        oldLavaLayerRef.current = null;
       }
     );
   }, [viewer]);

@@ -1,6 +1,6 @@
 // Based on the molasses algorithm https://github.com/geoscience-community-codes/MOLASSES
 
-import { convertLatitudeToY, convertLongitudeToX } from "../../utilities/molasses-utils";
+import { convertLatitudeToY, convertLongitudeToX } from "../../utilities/lava-coder/molasses-utils";
 import { maxLat, minLong, rangeLat, rangeLong } from "./lava-constants";
 import { AsciiRaster } from "./parse-ascii-raster";
 

@@ -3,11 +3,11 @@ import { CameraEventType, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEven
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
-import { raiseOrbitPosition } from "../../utilities/camera-orbit";
+import { raiseOrbitPosition } from "../../utilities/lava-coder/camera-orbit";
 import {
   easedPortion, limitZoomInStep, limitZoomOutStep, lookPointLimit, zoomClickStep
-} from "../../utilities/camera-zoom";
-import { getCameraState, lookAtAndRelease, pickScreenCenter } from "../../utilities/cesium-utils";
+} from "../../utilities/lava-coder/camera-zoom";
+import { getCameraState, lookAtAndRelease, pickScreenCenter } from "../../utilities/lava-coder/cesium-utils";
 import { IOnDragArgs, useCesiumDragEvents } from "./use-cesium-drag-events";
 
 export type CameraMode = "pitch" | "heading" | "panning";

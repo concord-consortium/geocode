@@ -29,3 +29,18 @@ export interface FlagLocation {
   longitude: number;
   vogConcentration?: number;
 }
+
+export interface GridBounds {
+  east: number;
+  north: number;
+  south: number;
+  west: number;
+}
+
+export type LavaRenderStyle = "foreground" | "background";
+
+export interface EruptionFootprint {
+  grid: number[][];
+  bounds: GridBounds;
+  imageUrls: Partial<Record<LavaRenderStyle, string>>;
+}
