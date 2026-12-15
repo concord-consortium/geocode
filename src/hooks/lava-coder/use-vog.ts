@@ -3,7 +3,7 @@ import { CesiumWidget, CloudCollection } from "@cesium/engine";
 import { autorun } from "mobx";
 import { useEffect, useRef } from "react";
 import { lavaSimulation, vogBounds, vogConcentrations } from "../../stores/lava-simulation-store";
-import { elevationAtPoint } from "../../utilities/molasses-utils";
+import { elevationAtPoint } from "../../utilities/lava-coder/molasses-utils";
 
 export function useVog(viewer: CesiumWidget | null, verticalExaggeration = 1) {
   const cloudsRef = useRef<null | CloudCollection>(null);

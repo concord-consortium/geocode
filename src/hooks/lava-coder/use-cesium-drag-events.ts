@@ -1,7 +1,7 @@
 import { Cartesian2 } from "@cesium/core";
 import { CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useEffect, useRef } from "react";
-import { getCameraState, ICameraState } from "../../utilities/cesium-utils";
+import { getCameraState, ICameraState } from "../../utilities/lava-coder/cesium-utils";
 
 export interface IOnDragArgs {
   dx: number;

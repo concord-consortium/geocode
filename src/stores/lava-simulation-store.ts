@@ -3,6 +3,7 @@ import { KmlDataSource } from "@cesium/engine";
 import { observable } from "mobx";
 import { types } from "mobx-state-tree";
 import { DataRow, DataTable, DataTableType } from "../models/data-table";
+import { EruptionHistory, EruptionType } from "../models/eruption";
 import {
   defaultEruptionVolume, defaultResidual, defaultShowWindPattern, defaultVentLatitude, defaultVentLongitude,
   flagLabels, kSquareMetersPerAcre, maxFlags
@@ -10,22 +11,25 @@ import {
 import LavaWorker from "../simulations/lava-coder/lava.worker";
 import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
 import VogWorker from "../simulations/lava-coder/vog.worker";
-import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
+import { EruptionFootprint, FlagLocation, GridBounds, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { pointInPolygon } from "../utilities/geometry-utils";
-import { isPointOnIsland } from "../utilities/molasses-utils";
+import { isPointOnIsland } from "../utilities/lava-coder/molasses-utils";
 import { LavaSimulationAuthorSettings, LavaSimulationAuthorSettingsProps } from "./stores";
 import { uiStore } from "./ui-store";
 
 // Saving the lava elevations in the MST model is very slow, so we save it separately.
-// But that means that when this is updated, another observable feature (like coveredCells or pulseCount) needs to be
-// updated to trigger reactions. And if we need to save the lava elevations for save/load or some other purpose,
-// this variable should be saved in the MST model.
+// But that means that when this is updated, another observable feature (like an eruption's coveredCells or pulseCount)
+// needs to be updated to trigger reactions. And if we need to save the lava elevations for save/load or some other
+// purpose, this variable should be saved in the MST model.
 export let lavaElevations: number[][] | undefined;
 // The latitude/longitude bounds of the rectangle containing all lava
-export let gridBounds: { east: number, north: number, south: number, west: number } | undefined;
+export let gridBounds: GridBounds | undefined;
 
 export let vogConcentrations: number[][] | undefined;
-export let vogBounds: { east: number, north: number, south: number, west: number } | undefined;
+export let vogBounds: GridBounds | undefined;
+
+// Kept outside the MST model for the same reason as lavaElevations.
+export const eruptionFootprints = new Map<number, EruptionFootprint>();
 
 function countCoveredCells(_lavaElevations: number[][]) {
   let coveredCells = 0;
@@ -44,15 +48,16 @@ export const LavaSimulationStore = types
     residual: defaultResidual,
     ventLatitude: defaultVentLatitude,
     ventLongitude: defaultVentLongitude,
-    totalVolume: defaultEruptionVolume,
-    pulseCount: 0
+    totalVolume: defaultEruptionVolume
   })
   .volatile((self) => ({
     paused: false,
     parameterSet: false, // At least one parameter must be set before running the simulation
-    coveredCells: 0,
     voggedCells: 0,
     dataTable: undefined as DataTableType | undefined,
+    eruptionHistory: EruptionHistory.create(),
+    currentEruption: undefined as EruptionType | undefined,
+    selectedEruptionId: undefined as number | undefined,
     showWindPattern: defaultShowWindPattern,
     flagLocations: observable.array<FlagLocation>([]),
     raster: null as AsciiRaster | null, // AsciiRaster
@@ -63,15 +68,20 @@ export const LavaSimulationStore = types
     windPattern: null as WindPattern | null
   }))
   .views((self) => ({
+    get selectedEruption() {
+      return self.selectedEruptionId != null ? self.eruptionHistory.getEruption(self.selectedEruptionId) : undefined;
+    }
+  }))
+  .views((self) => ({
     get cellArea() {
       return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
+    },
+    get foregroundEruption() {
+      return self.selectedEruption ?? self.eruptionHistory.latestEruption;
     },
     isPointOnIsland(latitude: number, longitude: number) {
       if (!self.raster) return false;
       return isPointOnIsland(latitude, longitude, self.raster);
-    },
-    get isRunning() {
-      return self.lavaWorker != null && self.pulseCount < uiStore.pulsesPerEruption;
     },
     isPointInHazardZone(latitude: number, longitude: number) {
       if (!self.hazardZones) return false;
@@ -115,7 +125,11 @@ export const LavaSimulationStore = types
   }))
   .views((self) => ({
     get acresCovered() {
-      return self.coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+      const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
+      return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+    },
+    get pulseCount() {
+      return self.foregroundEruption?.pulseCount ?? 0;
     }
   }))
   .actions((self) => ({
@@ -127,14 +141,40 @@ export const LavaSimulationStore = types
     addRowToTable(flag: FlagLocation) {
       self.dataTable?.addRow(DataRow.create({ label: "", ...flag }));
     },
+    beginEruption() {
+      const incompleteEruption = self.currentEruption;
+      if (incompleteEruption) {
+        self.currentEruption = undefined;
+        self.eruptionHistory.removeEruption(incompleteEruption.id);
+      }
+      self.selectedEruptionId = undefined;
+      const { residual, totalVolume, ventLatitude, ventLongitude } = self;
+      self.currentEruption = self.eruptionHistory.addEruption({ residual, totalVolume, ventLatitude, ventLongitude });
+    },
     clearDataTable() {
       self.dataTable = undefined;
+    },
+    clearEruptions() {
+      self.currentEruption = undefined;
+      self.selectedEruptionId = undefined;
+      self.eruptionHistory.clear();
+      eruptionFootprints.clear();
     },
     clearFlagPositions() {
       self.flagLocations.clear();
     },
-    countCoveredCells(grid: number[][]) {
-      self.coveredCells = countCoveredCells(grid);
+    completeEruption() {
+      const eruption = self.currentEruption;
+      if (!eruption) return;
+
+      if (lavaElevations?.length && gridBounds) {
+        eruptionFootprints.set(eruption.id, { grid: lavaElevations, bounds: gridBounds, imageUrls: {} });
+      }
+      eruption.setComplete();
+      self.currentEruption = undefined;
+    },
+    countCoveredCells(grid?: number[][]) {
+      if (grid) self.currentEruption?.setCoveredCells(countCoveredCells(grid));
     },
     countVoggedCells(grid: number[][]) {
       self.voggedCells = countCoveredCells(grid);
@@ -150,15 +190,22 @@ export const LavaSimulationStore = types
     setShowWindPattern(display: boolean) {
       self.showWindPattern = display;
     },
-    setPulseCount(pulseCount: number) {
-      self.pulseCount = pulseCount;
-    },
     setRaster(raster: AsciiRaster) {
       self.raster = raster;
     },
     setResidual(residual: number) {
       self.residual = residual;
       self.parameterSet = true;
+    },
+    setSelectedEruption(id: number | undefined) {
+      if (id == null) {
+        self.selectedEruptionId = undefined;
+        return;
+      }
+
+      if (self.currentEruption || !self.eruptionHistory.getEruption(id)?.complete) return;
+
+      self.selectedEruptionId = id;
     },
     setTotalVolume(totalVolume: number) {
       self.totalVolume = totalVolume;
@@ -196,6 +243,11 @@ export const LavaSimulationStore = types
       self.setVentLocation(defaultVentLatitude, defaultVentLongitude);
       self.setWindPattern(null);
       self.parameterSet = false;
+    },
+    updateEruption(pulseCount: number, complete?: boolean) {
+      self.currentEruption?.setPulseCount(pulseCount);
+      self.countCoveredCells(lavaElevations);
+      if (complete) self.completeEruption();
     }
   }))
   .actions((self) => ({
@@ -224,9 +276,10 @@ export const LavaSimulationStore = types
       const runVog = sim === "vog" || sim === "both";
       if (runLava) {
         if (self.lavaWorker) {
-          self.setPulseCount(0);
           self.lavaWorker.terminate();
         }
+
+        self.beginEruption();
 
         self.lavaWorker = new LavaWorker();
         let lastStepTime = Date.now();
@@ -234,10 +287,9 @@ export const LavaSimulationStore = types
           try {
             const { complete, status } = e.data;
             if (status === "updatedGrid") {
-              self.setPulseCount(e.data.pulseCount);
               lavaElevations = e.data.grid;
               gridBounds = e.data.gridBounds;
-              self.countCoveredCells(e.data.grid);
+              self.updateEruption(e.data.pulseCount, complete);
 
               if (complete) completeSim();
             } else if (status === "step") {
@@ -306,11 +358,10 @@ export const LavaSimulationStore = types
       }
       lavaElevations = [];
       vogConcentrations = [];
-      self.setPulseCount(0);
       self.resetDefaults();
       self.clearFlagPositions();
       self.clearDataTable();
-      self.coveredCells = 0;
+      self.clearEruptions();
       ++self.resetCount;
     }
   }));

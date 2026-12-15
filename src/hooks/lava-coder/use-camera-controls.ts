@@ -3,7 +3,7 @@ import { CesiumWidget } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
-import { getCameraState } from "../../utilities/cesium-utils";
+import { getCameraState } from "../../utilities/lava-coder/cesium-utils";
 import { IOnDragArgs, useCesiumDragEvents } from "./use-cesium-drag-events";
 import { GetElevation } from "./use-terrain-provider";
 
