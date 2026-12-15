@@ -116,7 +116,12 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
       if (foregroundLayer) viewer.imageryLayers.raiseToTop(foregroundLayer);
 
       // The eruption that just completed now has a foreground layer, so its in-progress layers can go.
-      if (!currentEruption) replacedLayers.push(lavaLayerRef.current, oldLavaLayerRef.current);
+      if (!currentEruption) {
+        replacedLayers.push(lavaLayerRef.current, oldLavaLayerRef.current);
+        // Clear the refs so they are not immediately removed if the following useEffect triggers.
+        lavaLayerRef.current = null;
+        oldLavaLayerRef.current = null;
+      }
 
       if (layerAdded) {
         removeOnceReplacementsLoad(replacedLayers);
@@ -133,7 +138,6 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
   }, [viewer]);
 
   // Remove the in-progress lava layers when a new simulation starts (indicated by a new worker).
-  // The effect above may already have removed them. Removing a layer twice is safe.
   useEffect(() => {
     return reaction(
       () => lavaSimulation.lavaWorker,
@@ -141,6 +145,8 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
         if (!viewer) return;
         removeLavaLayer(viewer, lavaLayerRef.current);
         removeLavaLayer(viewer, oldLavaLayerRef.current);
+        lavaLayerRef.current = null;
+        oldLavaLayerRef.current = null;
       }
     );
   }, [viewer]);
