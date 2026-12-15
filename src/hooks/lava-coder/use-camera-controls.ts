@@ -1,5 +1,5 @@
 import { Cartesian2, Cartesian3, Math as CSMath, HeadingPitchRange } from "@cesium/core";
-import { CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
+import { CameraEventType, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uiStore } from "../../stores/ui-store";
@@ -23,6 +23,14 @@ const kMaxCameraPitch = CSMath.toRadians(-15); // -15 degrees pitch is a reasona
 const kMinDistanceAboveTerrain = 1000;
 const kInitialCameraRange = 130000;
 const kMaxDistanceAboveTerrain = 140000;
+
+// The inputs Cesium zooms on, each with the event that starts it. Cesium gets its zoom inputs from this
+// list, and the hook listens for the same starts, so a new input can't skip forgetting the orbit point.
+const kCesiumZoomInputs = [
+  { input: CameraEventType.RIGHT_DRAG, start: ScreenSpaceEventType.RIGHT_DOWN },
+  { input: CameraEventType.WHEEL, start: ScreenSpaceEventType.WHEEL },
+  { input: CameraEventType.PINCH, start: ScreenSpaceEventType.PINCH_START }
+];
 
 function getAngleFromCenter(pos: Cartesian2, center: Cartesian2) {
   return Math.atan2(pos.y - center.y, pos.x - center.x);
@@ -263,17 +271,20 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     forgetOrbitPoint();
   }, [forgetOrbitPoint, verticalExaggeration]);
 
-  // Wheel and pinch zoom are Cesium's own, so listen for them to forget the orbit point.
+  // Cesium's own zoom takes over from the app's: it forgets the orbit point and stops a button zoom.
   useEffect(() => {
     if (!viewer) return;
 
+    const handleCesiumZoomStart = () => {
+      forgetOrbitPoint();
+      cancelZoom();
+    };
     const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
-    handler.setInputAction(forgetOrbitPoint, ScreenSpaceEventType.WHEEL);
-    handler.setInputAction(forgetOrbitPoint, ScreenSpaceEventType.PINCH_START);
+    kCesiumZoomInputs.forEach(({ start }) => handler.setInputAction(handleCesiumZoomStart, start));
     return () => {
       handler.destroy();
     };
-  }, [forgetOrbitPoint, viewer]);
+  }, [cancelZoom, forgetOrbitPoint, viewer]);
 
   // What the zoom limits are measured against: the distance to the ground at screen center (undefined
   // when the center ray misses the globe), the camera's height, and how close the camera may come to
@@ -381,6 +392,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
       controller.enableTranslate = false;
       // ...except for zoom, which we enable and constrain
       controller.enableZoom = true;
+      controller.zoomEventTypes = kCesiumZoomInputs.map(({ input }) => input);
       controller.minimumZoomDistance = kMinDistanceAboveTerrain;
       controller.maximumZoomDistance = kMaxDistanceAboveTerrain;
     }
