@@ -444,8 +444,8 @@ So "drop Bing and fall back to the free Community tier" does not eliminate Ion o
 | Flag placement on the surface | `src/hooks/lava-coder/use-flag-locations.ts` | **no** |
 
 Neither of the last two makes a request of its own. The zoom clamp reads heights from the tiles already
-drawn for the view (`globe.getHeight`), and flags are clamped to the drawn ground. No point lookups
-(`sampleTerrainMostDetailed`) remain, so the terrain service is used only for the visual relief.
+drawn for the view (`globe.getHeight`), and flags are clamped to the drawn ground. So the terrain service
+is used only for the visual relief.
 
 ### Choosing a source DEM
 
@@ -463,9 +463,6 @@ drawn for the view (`globe.getHeight`), and flags are clamped to the drawn groun
 
 Cesium will not consume a `.asc` directly; it wants tiles or a heightmap callback. That constraint
 shapes both options.
-
-Moving point lookups to a local DEM isn't needed: the zoom clamp and flag placement read the ground
-Cesium has already drawn and make no terrain requests.
 
 #### Self-hosted quantized-mesh pyramid
 

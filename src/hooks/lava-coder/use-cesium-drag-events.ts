@@ -14,8 +14,6 @@ export interface IOnDragArgs {
   initialCameraState: ICameraState;
 }
 
-// `onDragStart` returns the camera state a drag works from. Without it, a drag works from the ground at
-// screen center.
 export function useCesiumDragEvents(
   viewer: CesiumWidget | null, onDrag?: (args: IOnDragArgs) => void, onDragStart?: () => ICameraState | undefined
 ) {
