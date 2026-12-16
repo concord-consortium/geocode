@@ -31,6 +31,8 @@ export function useCesiumViewer(
         terrainProvider
       });
       viewer.current.imageryLayers.add(baseLayer);
+      // Cypress tests drive the camera and inspect the globe through this
+      if ((window as any).Cypress) (window as any).lavaCoderViewer = viewer.current;
       forceRefresh(prev => !prev);
     }
     return () => {

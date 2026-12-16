@@ -49,12 +49,11 @@ const scratchUnitPosition = new Cartesian3();
 const scratchZoomPosition = new Cartesian3();
 
 interface IUseCameraControlsProps {
-  disabled: boolean;
   verticalExaggeration: number;
   viewer: CesiumWidget | null;
 }
 
-export function useCameraControls({ viewer, verticalExaggeration, disabled }: IUseCameraControlsProps) {
+export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraControlsProps) {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>(kDefaultCameraMode);
   const animationInterval = useRef<number | null>(null);
@@ -195,7 +194,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
   }, []);
 
   const handlePan = useCallback(({ dx, dy }: IOnDragArgs) => {
-    if (!viewer || disabled) return;
+    if (!viewer) return;
 
     const { camera } = viewer;
 
@@ -207,10 +206,10 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     camera.moveRight(-dx * moveRate);
     camera.moveUp(dy * moveRate);
     notifyCameraChange();
-  }, [notifyCameraChange, disabled, viewer]);
+  }, [notifyCameraChange, viewer]);
 
   const handleRotateHeading = useCallback(({ startPosition, position, initialCameraState }: IOnDragArgs) => {
-    if (!viewer || disabled) return;
+    if (!viewer) return;
 
     const { center, target, initialHeading, initialPitch, initialRange } = initialCameraState;
 
@@ -224,10 +223,10 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
       initialRange
     ));
     notifyCameraChange();
-  }, [notifyCameraChange, disabled, orbitCamera, viewer]);
+  }, [notifyCameraChange, orbitCamera, viewer]);
 
   const handleRotatePitch = useCallback(({ dyTotal, initialCameraState }: IOnDragArgs) => {
-    if (!viewer || disabled) return;
+    if (!viewer) return;
 
     const { target, initialHeading, initialPitch, initialRange } = initialCameraState;
 
@@ -240,7 +239,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
       initialRange
     ));
     notifyCameraChange();
-  }, [notifyCameraChange, disabled, orbitCamera, viewer]);
+  }, [notifyCameraChange, orbitCamera, viewer]);
 
   const dragHandlers: Record<CameraMode, (args: IOnDragArgs) => void> = {
     panning: handlePan,
@@ -351,7 +350,7 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
   // A click adds a step to the running animation if it goes the same way, and otherwise starts a new
   // one. Steps count the travel still pending, so fast clicks can't overshoot.
   const zoom = useCallback((direction: ZoomDirection) => {
-    if (!viewer || disabled) return;
+    if (!viewer) return;
 
     const { lookPointDistance, cameraHeight, minLookPointDistance } = measureZoom(viewer);
     const distance = lookPointDistance ?? cameraHeight;
@@ -371,16 +370,12 @@ export function useCameraControls({ viewer, verticalExaggeration, disabled }: IU
     zoomAnimation.current = { direction, remaining: step, lastTime: performance.now() };
     // preUpdate runs before Cesium checks for camera changes, so each move is drawn in the frame that makes it.
     removeZoomListener.current = viewer.scene.preUpdate.addEventListener(stepZoom);
-  }, [cancelZoom, disabled, measureZoom, stepZoom, viewer]);
+  }, [cancelZoom, measureZoom, stepZoom, viewer]);
 
   const zoomIn = useCallback(() => zoom("in"), [zoom]);
   const zoomOut = useCallback(() => zoom("out"), [zoom]);
 
-  // Stop a running zoom when the simulation starts, and when the viewer changes or goes away.
-  useEffect(() => {
-    if (disabled) cancelZoom();
-  }, [cancelZoom, disabled]);
-
+  // Stop a running zoom when the viewer changes or goes away.
   useEffect(() => {
     return () => cancelZoom();
   }, [cancelZoom, viewer]);
