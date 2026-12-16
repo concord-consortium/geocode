@@ -1,6 +1,7 @@
 import { Datasets } from "../stores/data-sets";
 import { lavaSimulation } from "../stores/lava-simulation-store";
 import { IStore } from "../stores/stores";
+import * as unavcoData from "../utilities/unavco-data";
 import { BlocklyController } from "./blockly-controller";
 
 jest.mock("../stores/lava-simulation-store", () => ({
@@ -204,5 +205,65 @@ describe("BlocklyController.step with the All wind data block", () => {
     finishDownload?.();
     await settle();
     expect(Datasets.filter).not.toHaveBeenCalled();
+  });
+});
+
+describe("BlocklyController.step with the GPS stations blocks", () => {
+  // code like Blockly generates for a Show GPS stations block given all the stations, followed by another block
+  const code = `
+    startStep("stations");
+    showGPSStations(getAllGPSStations());
+    endStep();
+    startStep("named");
+    showGPSStations("AGMT");
+    endStep();
+    startStep("next");
+    endStep();
+  `;
+  const stations = [{ id: "ACSX" }, { id: "AGMT" }];
+
+  let controller: BlocklyController;
+  let stores: ReturnType<typeof makeStores> & { seismicSimulation: { allGPSStations: any[], showGPSStations: jest.Mock } };
+  let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
+
+  // lets promise callbacks run
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    const baseStores = makeStores();
+    stores = { ...baseStores,
+               seismicSimulation: { ...baseStores.seismicSimulation, allGPSStations: stations, showGPSStations: jest.fn() } };
+    controller = new BlocklyController(stores as unknown as IStore);
+    workspace = { highlightBlock: jest.fn(), getBlocksByType: () => [] };
+    controller.setCode(code, workspace);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("gives the program the stations once they're downloaded, and shows stations named by id", async () => {
+    jest.spyOn(unavcoData, "loadGPSStations").mockResolvedValue(stations as any);
+    controller.step();
+    await settle();
+    await settle();
+    expect(stores.seismicSimulation.showGPSStations).toHaveBeenLastCalledWith(stations);
+
+    controller.step();
+    await settle();
+    expect(stores.seismicSimulation.showGPSStations).toHaveBeenLastCalledWith("AGMT");
+
+    controller.step();
+    expect(workspace.highlightBlock).toHaveBeenLastCalledWith("next");
+  });
+
+  it("stops the program with a message when the download fails", async () => {
+    // throwError shows its message with alert
+    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+    jest.spyOn(unavcoData, "loadGPSStations").mockRejectedValue(new Error("no network"));
+    controller.step();
+    await settle();
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("The GPS station data could not be downloaded."));
+    expect(stores.seismicSimulation.showGPSStations).not.toHaveBeenCalled();
   });
 });

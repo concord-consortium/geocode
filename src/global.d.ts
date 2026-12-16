@@ -11,7 +11,11 @@ declare module "*.csv" {
 }
 declare module "*.kml";
 declare module "*.png";
-declare module "*.vel";
+// see the .vel rule in webpack.config.js
+declare module "*.vel" {
+  const url: string;
+  export default url;
+}
 declare module "*.xml";
 
 declare module "js-interpreter";

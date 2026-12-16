@@ -10,6 +10,7 @@ import { ITephraModelParams } from "../stores/tephra-simulation-store";
 import { uiStore } from "../stores/ui-store";
 import { SHOW_WIND_PATTERN } from "../strings/blockly-blocks/lava/simulate-lava";
 import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
+import { loadGPSStations } from "../utilities/unavco-data";
 import { BlocklyController } from "./blockly-controller";
 
 // the async function calls the program is waiting on, and what to call when they've all finished
@@ -75,6 +76,12 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         func(params, done, () => interpreter === currentInterpreter);
       };
       addVar(name, interpreter.createAsyncFunction(unwrappingFunction));
+    };
+
+    // stops the program, so it isn't resumed
+    const throwDownloadError = (what: string) => {
+      blocklyController.throwError(`${what} could not be downloaded.\n` +
+                                   "Check your internet connection, or reload the page, and run the program again.");
     };
 
     /** ==== Molasses simulation functions ==== */
@@ -410,10 +417,7 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
           if (isCurrent()) done({ data: dataset });
         },
         () => {
-          if (!isCurrent()) return;
-          // throwError resets the program, so it isn't resumed
-          blocklyController.throwError("The wind data could not be downloaded.\n" +
-                                       "Check your internet connection, or reload the page, and run the program again.");
+          if (isCurrent()) throwDownloadError("The wind data");
         });
     });
 
@@ -526,14 +530,29 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     /** ==== Seismic methods ==== */
 
-    addFunc("getAllGPSStations", () => {
-      return {
-        data: seismicSimulation.allGPSStations
-      };
+    // The stations are downloaded the first time a program uses them.
+    // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires.
+    addAsyncFunc("getAllGPSStations", (_params, done, isCurrent) => {
+      loadGPSStations().then(
+        () => {
+          if (isCurrent()) done({ data: seismicSimulation.allGPSStations });
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The GPS station data");
+        });
     });
 
-    addFunc("showGPSStations", (stations: StationData[]) => {
-      seismicSimulation.showGPSStations(stations);
+    // A program can name a station by its id, so this needs the stations too.
+    addAsyncFunc("showGPSStations", (stations: StationData[] | string, done, isCurrent) => {
+      loadGPSStations().then(
+        () => {
+          if (!isCurrent()) return;
+          seismicSimulation.showGPSStations(stations);
+          done();
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The GPS station data");
+        });
     });
 
     addFunc("showGPSStationVelocities", (show: boolean) => {
@@ -583,10 +602,7 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
           done();
         },
         () => {
-          if (!isCurrent()) return;
-          // throwError resets the program, so it isn't resumed
-          blocklyController.throwError(`The GPS data for station ${station} could not be downloaded.\n` +
-                                       "Check your internet connection, or reload the page, and run the program again.");
+          if (isCurrent()) throwDownloadError(`The GPS data for station ${station}`);
         });
     });
 

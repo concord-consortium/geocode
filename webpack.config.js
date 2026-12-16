@@ -126,8 +126,15 @@ module.exports = (env, argv) => {
           }
         },
         {
-          test: /\.(txt|vel)$/i,
+          test: /\.txt$/i,
           type: 'asset/source'  // Exports the raw source code of the file
+        },
+        {
+          test: /\.vel$/i,
+          type: 'asset/resource', // Emits a separate file and exports the URL
+          generator: {
+            filename: 'assets/data/[name].[contenthash:8][ext]'
+          }
         },
         {
           test: /\.(asc|kml|kmz|xml)$/i,

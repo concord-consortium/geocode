@@ -8,7 +8,7 @@ import { uiStore } from "../stores/ui-store";
 jest.mock("delaunator", () => ({}));
 jest.mock("d3", () => ({}));
 jest.mock("../stores/data-sets", () => ({}));
-jest.mock("../utilities/unavco-data", () => ({ parseOfflineUNAVCOData: () => [] }));
+jest.mock("../utilities/unavco-data", () => ({ getGPSStations: () => [] }));
 
 // collects the path of every control in a rendered element tree
 function controlPaths(node: React.ReactNode): string[] {

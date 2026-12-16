@@ -1,15 +1,42 @@
-import RawVelocityDataSet from "../assets/data/seismic/cwu.final_nam14.vel";
+import velocityDataUrl from "../assets/data/seismic/cwu.final_nam14.vel";
 import { StationData } from "../deformation";
+import { createDataLoader, fetchText } from "./data-loader";
+
+// the region whose stations GeoCode uses
+const stationRegion = { minLat: 32, maxLat: 42, minLng: -127, maxLng: -115 };
+
+// The GPS stations' velocities, downloaded the first time a program uses them
+const STATIONS = "stations";
+const downloadStations = () => {
+  const { minLat, maxLat, minLng, maxLng } = stationRegion;
+  return downloadUNAVCOData(minLat, maxLat, minLng, maxLng);
+};
+const stationDataLoader = createDataLoader(downloadStations, () => "The GPS station data");
+
+/** Downloads the GPS stations, if they haven't been downloaded yet. */
+export const loadGPSStations = () => stationDataLoader.load(STATIONS);
+
+/** The GPS stations, or none if they haven't been downloaded. */
+export const getGPSStations = () => stationDataLoader.get(STATIONS) ?? [];
 
 /**
- * This method parses the offline UNAVCO velocity data found within "../../assets/data/cwu.snaps_nam14.vel"
- * It converts the file into a parsable format and extracts
- * the necessary data to be passed onto the buildMesh() method
+ * Downloads the offline UNAVCO velocity data in "../assets/data/seismic/cwu.final_nam14.vel" and returns
+ * the stations within the bounds, which are passed on to the buildMesh() method.
  */
-export function parseOfflineUNAVCOData(minLat: number, maxLat: number, minLng: number, maxLng: number) {
+async function downloadUNAVCOData(minLat: number, maxLat: number, minLng: number, maxLng: number) {
+  const stations = parseUNAVCOData(await fetchText(velocityDataUrl), minLat, maxLat, minLng, maxLng);
+  // a server or network can answer with something other than the data, such as an HTML page
+  if (!stations.length) throw new Error(`${velocityDataUrl} has no GPS stations within the map's bounds.`);
+  return stations;
+}
+
+/**
+ * Converts the text of UNAVCO's ASCII velocity file into the stations within the bounds.
+ */
+export function parseUNAVCOData(text: string, minLat: number, maxLat: number, minLng: number, maxLng: number) {
   const parsedData: string[][] = [];
   // Convert UNAVCO's ASCII file into a computer readable data set
-  (RawVelocityDataSet as string).split("\n").forEach((value) => {parsedData.push(value.split(/\ +/g)); });
+  text.split("\n").forEach((value) => {parsedData.push(value.split(/\ +/g)); });
   const stationData: StationData[] = [];
   const filteredSet: Set<any> = new Set<any>();
 
