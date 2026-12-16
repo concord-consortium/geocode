@@ -160,12 +160,15 @@ describe("lava simulation store eruptions", () => {
 
   it("reports the foreground eruption's run number, starting again from 1 after a reset", () => {
     expect(sim.runNumber).toBeUndefined();
+    expect(sim.runLabelPrefix).toBe("");
 
     sim.runSimulation("lava");
     expect(sim.runNumber).toBe(1);
+    expect(sim.runLabelPrefix).toBe("Run 1 – ");
     sendLavaGrid(MockWorker.instances[0], true);
     sim.runSimulation("lava");
     expect(sim.runNumber).toBe(2);
+    expect(sim.runLabelPrefix).toBe("Run 2 – ");
 
     sim.reset();
     expect(sim.runNumber).toBeUndefined();

@@ -7,11 +7,10 @@ export const AcresCovered = observer(function AcresCovered_() {
   // Only display if the simulation is running or has completed.
   if (!lavaSimulation.lavaWorker) return null;
 
-  const { runNumber } = lavaSimulation;
   return (
     <div className="acres-covered-box">
       <div className="acres-covered-label">
-        {runNumber != null && `Run ${runNumber} – `}Total Area Covered:
+        {lavaSimulation.runLabelPrefix}Total Area Covered:
       </div>
       <div className="acres-covered-value">
         {Math.round(lavaSimulation.acresCovered).toLocaleString()} acres

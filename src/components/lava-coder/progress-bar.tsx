@@ -11,8 +11,7 @@ export const ProgressBar = observer(function ProgressBar_() {
 
   const percent = lavaSimulation.pulseCount / uiStore.pulsesPerEruption * 100;
   const style = { width: `${percent}%` };
-  const { runNumber } = lavaSimulation;
-  const label = runNumber != null ? `Run ${runNumber} – Eruption Progress` : "Eruption Progress";
+  const label = `${lavaSimulation.runLabelPrefix}Eruption Progress`;
   return (
     <div className="progress-bar-area">
       <div className="progress-bar-container">
