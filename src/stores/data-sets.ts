@@ -1,7 +1,7 @@
 import { csvParse } from "d3";
-import { observable, runInAction } from "mobx";
 import WindDataCSV from "../assets/data/winds_Cerro_Negro.csv?raw";
 import { filterStationByPositionData, positionDataUrls } from "../assets/data/seismic/position-time-data";
+import { createDataLoader, fetchText, LoadState } from "../utilities/data-loader";
 
 interface DatasetCase {[key: string]: number | Date; }
 export type Dataset = DatasetCase[];
@@ -33,16 +33,8 @@ const datasets: {[key in DatasetName]: any} = {
 // We're treating the position data sets separately, instead of trying to shoe-horn into the
 // `datasets` object, since we always know if we're trying to get one or the other.
 // Each station's data is a separate file, downloaded the first time it's needed.
-export type GPSLoadState = "loading" | "loaded" | "failed";
-// observable, so components re-render when a station's download starts, finishes or fails
-const positionDataSets = observable.map<string, Dataset>({}, { deep: false });
-const positionDataLoadStates = observable.map<string, GPSLoadState>();
-// The pending or completed download for each station. Sharing the promise means that callers
-// asking for the same station at once share one download.
-const positionDataRequests = new Map<string, Promise<Dataset>>();
+export type GPSLoadState = LoadState;
 
-// a download that takes longer than this fails, so that it can be tried again
-export const POSITION_DATA_TIMEOUT_MS = 30000;
 const POSITION_DATA_COLUMNS = ["Date", "North (mm)", "East (mm)"];
 
 const parsePositionData = (text: string, url: string): Dataset => {
@@ -57,20 +49,12 @@ const parsePositionData = (text: string, url: string): Dataset => {
   return validRows;
 };
 
-const fetchPositionData = async (name: string): Promise<Dataset> => {
+const positionData = createDataLoader(async (name: string) => {
   const urls: Record<string, string> = positionDataUrls;
   const url = Object.prototype.hasOwnProperty.call(urls, name) ? urls[name] : undefined;
   if (!url) throw new Error(`There is no position data for GPS station ${name}.`);
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), POSITION_DATA_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`Downloading ${url} failed with status ${response.status}.`);
-    return parsePositionData(await response.text(), url);
-  } finally {
-    clearTimeout(timeout);
-  }
-};
+  return parsePositionData(await fetchText(url), url);
+}, name => `The GPS data for station ${name}`);
 
 export const Datasets = {
 
@@ -127,36 +111,16 @@ export const Datasets = {
    * After the promise resolves, getGPSPositionTimeData returns the station's data.
    */
   loadGPSPositionTimeData(name: string): Promise<Dataset> {
-    let request = positionDataRequests.get(name);
-    if (!request) {
-      runInAction(() => positionDataLoadStates.set(name, "loading"));
-      request = fetchPositionData(name).then(
-        dataSet => {
-          runInAction(() => {
-            positionDataSets.set(name, dataSet);
-            positionDataLoadStates.set(name, "loaded");
-          });
-          return dataSet;
-        },
-        error => {
-          console.warn(`The GPS data for station ${name} could not be downloaded.`, error);
-          // forget the failed download, so that a later request tries again
-          positionDataRequests.delete(name);
-          runInAction(() => positionDataLoadStates.set(name, "failed"));
-          throw error;
-        });
-      positionDataRequests.set(name, request);
-    }
-    return request;
+    return positionData.load(name);
   },
 
   getGPSLoadState(name: string): GPSLoadState | undefined {
-    return positionDataLoadStates.get(name);
+    return positionData.getLoadState(name);
   },
 
   // Returns the station's data, or undefined data if it hasn't been downloaded (see loadGPSPositionTimeData).
   getGPSPositionTimeData(name: string, timeRange?: TimeRange): {data: Dataset | undefined, dataOffset: number} {
-    const dataSet = positionDataSets.get(name);
+    const dataSet = positionData.get(name);
     if (!dataSet) return {data: undefined, dataOffset: 0};
     let dataOffset = 0;
     let filteredDataSet = [...dataSet];

@@ -1,5 +1,6 @@
 import { autorun } from "mobx";
-import { POSITION_DATA_TIMEOUT_MS, WIND_DATA, type Datasets as DatasetsType } from "./data-sets";
+import { DOWNLOAD_TIMEOUT_MS } from "../utilities/data-loader";
+import { WIND_DATA, type Datasets as DatasetsType } from "./data-sets";
 
 jest.mock("../assets/data/seismic/position-time-data", () => ({
   positionDataUrls: { HARV: "harv.csv", P513: "p513.csv" },
@@ -101,7 +102,7 @@ describe("GPS position data", () => {
       fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) =>
         new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))));
       const request = Datasets.loadGPSPositionTimeData("HARV");
-      jest.advanceTimersByTime(POSITION_DATA_TIMEOUT_MS - 1);
+      jest.advanceTimersByTime(DOWNLOAD_TIMEOUT_MS - 1);
       expect(Datasets.getGPSLoadState("HARV")).toBe("loading");
 
       jest.advanceTimersByTime(1);
