@@ -27,7 +27,8 @@ const mockSetWindPattern = lavaSimulation.setWindPattern as jest.Mock;
 // lets promise callbacks run
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
-// a promise, and functions that settle it later
+// a promise, and functions that settle it later: the same as ES2024's Promise.withResolvers(),
+// which our TypeScript lib (es2022) doesn't include
 const deferred = <T>() => {
   let resolve: (value: T) => void = () => undefined;
   let reject: (error: Error) => void = () => undefined;

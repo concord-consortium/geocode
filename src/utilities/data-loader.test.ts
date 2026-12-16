@@ -19,7 +19,8 @@ describe("fetchText", () => {
   });
 
   it("fails when the server answers with an error status", async () => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") }));
+    fetchMock.mockImplementationOnce(() =>
+      Promise.resolve({ ok: false, status: 404, text: () => Promise.resolve("") }));
     await expect(fetchText("file.txt")).rejects.toThrow("Downloading file.txt failed with status 404.");
   });
 
