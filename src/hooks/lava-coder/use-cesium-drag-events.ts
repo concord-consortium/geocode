@@ -14,7 +14,9 @@ export interface IOnDragArgs {
   initialCameraState: ICameraState;
 }
 
-export function useCesiumDragEvents(viewer: CesiumWidget | null, onDrag?: (args: IOnDragArgs) => void) {
+export function useCesiumDragEvents(
+  viewer: CesiumWidget | null, onDrag?: (args: IOnDragArgs) => void, onDragStart?: () => ICameraState | undefined
+) {
   const dragging = useRef(false);
   const startPosition = useRef<Cartesian2 | null>(null);
   const prevPosition = useRef<Cartesian2 | null>(null);
@@ -29,7 +31,7 @@ export function useCesiumDragEvents(viewer: CesiumWidget | null, onDrag?: (args:
       dragging.current = true;
       startPosition.current = Cartesian2.clone(event.position);
       prevPosition.current = Cartesian2.clone(event.position);
-      initialCameraState.current = getCameraState(viewer);
+      initialCameraState.current = onDragStart ? onDragStart() : getCameraState(viewer);
     }, ScreenSpaceEventType.LEFT_DOWN);
 
     handler.setInputAction((event: ScreenSpaceEventHandler.MotionEvent) => {
@@ -55,5 +57,5 @@ export function useCesiumDragEvents(viewer: CesiumWidget | null, onDrag?: (args:
     return () => {
       handler.destroy();
     };
-  }, [viewer, onDrag]);
+  }, [viewer, onDrag, onDragStart]);
 }
