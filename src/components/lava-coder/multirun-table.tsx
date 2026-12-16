@@ -40,8 +40,9 @@ const MultirunTableContent = observer(function MultirunTableContent_() {
   if (!lavaSimulation.hasMultirunTable) {
     return (
       <div className="multirun-empty">
-        Add a “Create a multirun data table” block to the top of your program, then run your program
-        to collect data.
+        <b>No data yet</b>
+        Add a “Create a multirun data table” block to the top of your program. Run your program
+        to collect your data.
       </div>
     );
   }

@@ -9,9 +9,15 @@ $multirun-table-margin: 5px;
 }
 
 .multirun-empty {
+  align-items: center;
   color: vars.$control-label;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  justify-content: center;
   margin: $multirun-table-margin;
-  padding: 12px;
+  padding: 0 20%;
   text-align: center;
 }
 

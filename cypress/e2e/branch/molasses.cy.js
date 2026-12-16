@@ -41,7 +41,7 @@ context("Molasses Simulation", () => {
       blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("Range from").should("exist");
       blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("Latitude, Longitude").should("exist");
       blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("+").should("exist");
-      blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("Create a multirun table").should("exist");
+      blocksTab.getFlyout().find(blocksTab.getBlockTextEl()).contains("Create a multirun data table").should("exist");
 
       blocksTab.getRunButton().contains("Run").should("exist");
       rightPanel.getMultirunTab().click();
