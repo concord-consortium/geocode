@@ -44,7 +44,7 @@ prototype (PR #464) touched all of these; they belong in separate changes.
 |---|---|---|
 | Where row data lives | Rows are derived from `EruptionHistory`; the store only records where the table starts | A separate table model with a copied row per run, as in the prototype (duplicated state that must be kept in sync by run number); a table model holding a list of eruption ids (still needs cleanup when an unfinished eruption is removed) |
 | When a row appears | When its eruption starts; Total Area Covered updates as lava spreads | Only when the eruption completes (the table is empty while lava flows) |
-| Run number | The row's position in the table, 1 to 5 | The eruption id (would not start at 1 if the table is created after an eruption) |
+| Run number | The eruption id, so a run has the same number everywhere it is named. If the table is created after an eruption, its first row is not run 1 | The row's position in the table (always starts at 1, but can disagree with the eruption's id) |
 | Row limit | `kMaxMultirunRows = 5` in `lava-constants.ts`; applied where rows are derived | A limit on eruptions themselves (not wanted: later eruptions should still run) |
 | Row selection | Included: clicking a completed row calls the existing `setSelectedEruption` | Display-only table, with selection in a later change |
 | Highlighted row | The row of `foregroundEruption` | The row of `selectedEruptionId` only (the erupting or latest row would not be highlighted even though it is the red one on the map) |
@@ -139,7 +139,7 @@ New `src/components/lava-coder/multirun-table.tsx` and `multirun-table.scss`. It
 
   | Column | Header | Value |
   |---|---|---|
-  | Run | Run | Row position, starting at 1 |
+  | Run | Run | `id` |
   | Lava thickness | Lava Thickness (m) | `residual` |
   | Eruption volume | Eruption Volume (m³) | `totalVolume.toLocaleString()` |
   | Area | Total Area Covered (acres) | `Math.round(eruptionAcres(eruption)).toLocaleString()` |

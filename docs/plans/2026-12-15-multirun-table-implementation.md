@@ -437,7 +437,7 @@ describe("MultirunTable", () => {
     expect(bodyRows()).toHaveLength(0);
   });
 
-  it("shows one formatted row per eruption, numbered by position", () => {
+  it("shows one formatted row per eruption, numbered by eruption id", () => {
     mockLavaSimulation.hasMultirunTable = true;
     mockLavaSimulation.multirunEruptions = [eruption(3), eruption(4, { residual: 10, coveredCells: 3 })];
     render(<MultirunTable />);
@@ -445,9 +445,9 @@ describe("MultirunTable", () => {
     const rows = bodyRows();
     expect(rows).toHaveLength(2);
     const firstCells = within(rows[0]).getAllByRole("cell").map(cell => cell.textContent);
-    expect(firstCells).toEqual(["1", "5", (200000000).toLocaleString(), (1235).toLocaleString()]);
+    expect(firstCells).toEqual(["3", "5", (200000000).toLocaleString(), (1235).toLocaleString()]);
     const secondCells = within(rows[1]).getAllByRole("cell").map(cell => cell.textContent);
-    expect(secondCells).toEqual(["2", "10", (200000000).toLocaleString(), "2"]);
+    expect(secondCells).toEqual(["4", "10", (200000000).toLocaleString(), "2"]);
   });
 
   it("highlights the foreground eruption's row", () => {
@@ -514,9 +514,8 @@ import "./multirun-table.scss";
 
 interface IMultirunTableRowProps {
   eruption: EruptionType;
-  runNumber: number;
 }
-const MultirunTableRow = observer(function MultirunTableRow_({ eruption, runNumber }: IMultirunTableRowProps) {
+const MultirunTableRow = observer(function MultirunTableRow_({ eruption }: IMultirunTableRowProps) {
   const selectable = lavaSimulation.canSelect(eruption);
   const foreground = eruption === lavaSimulation.foregroundEruption;
   const select = () => {
@@ -529,12 +528,12 @@ const MultirunTableRow = observer(function MultirunTableRow_({ eruption, runNumb
         <button
           // aria-pressed rather than a grid role, because this table has no grid keyboard navigation
           aria-pressed={foreground}
-          aria-label={`Show run ${runNumber} on the map`}
+          aria-label={`Show run ${eruption.id} on the map`}
           className="run-button"
           disabled={!selectable}
           type="button"
         >
-          {runNumber}
+          {eruption.id}
         </button>
       </td>
       <td className="thickness">{eruption.residual.toLocaleString()}</td>
@@ -565,8 +564,8 @@ const MultirunTableContent = observer(function MultirunTableContent_() {
         </tr>
       </thead>
       <tbody>
-        {lavaSimulation.multirunEruptions.map((eruption, index) => (
-          <MultirunTableRow key={eruption.id} eruption={eruption} runNumber={index + 1} />
+        {lavaSimulation.multirunEruptions.map(eruption => (
+          <MultirunTableRow key={eruption.id} eruption={eruption} />
         ))}
       </tbody>
     </table>
