@@ -3,7 +3,9 @@ import { js_beautify } from "js-beautify";
 import { inject, observer } from "mobx-react";
 import React from "react";
 import ResizeObserver from "react-resize-observer";
-import SyntaxHighlighter from "react-syntax-highlighter";
+import { Light as SyntaxHighlighter } from "react-syntax-highlighter";
+import javascript from "react-syntax-highlighter/dist/esm/languages/hljs/javascript";
+import defaultStyle from "react-syntax-highlighter/dist/esm/styles/hljs/default-style";
 import screenfull from "screenfull";
 import styled from "styled-components";
 import { BlocklyAuthoring } from "../assets/blockly-authoring";
@@ -116,6 +118,9 @@ const Code = styled.div`
   overflow: auto;
   justify-content: flex-start;
 `;
+
+// The light build includes only the languages registered here; the full build includes about 190.
+SyntaxHighlighter.registerLanguage("javascript", javascript);
 
 const Syntax = styled(SyntaxHighlighter)`
   flex: 1 1 auto;
@@ -489,7 +494,7 @@ export class AppComponent extends BaseComponent<IProps, IState> {
               >
                 <TabContent>
                   <Code>
-                    <Syntax>
+                    <Syntax language="javascript" style={defaultStyle}>
                       {js_beautify(code.replace(/endStep\(\)\;\n/g, "").replace(/startStep\(\'.*\'\)\;\n/g, ""))}
                     </Syntax>
                   </Code>
