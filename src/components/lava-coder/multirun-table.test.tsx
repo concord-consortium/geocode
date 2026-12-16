@@ -117,4 +117,14 @@ describe("MultirunTable", () => {
     });
     expect(mockLavaSimulation.setSelectedEruption).not.toHaveBeenCalled();
   });
+
+  it("scrolls to the newest row", () => {
+    const scrollHeight = jest.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(500);
+    mockLavaSimulation.hasMultirunTable = true;
+    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2), makeEruption(3)];
+    render(<MultirunTable />);
+
+    expect(screen.getByRole("table").parentElement?.scrollTop).toBe(500);
+    scrollHeight.mockRestore();
+  });
 });

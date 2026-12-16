@@ -1,5 +1,6 @@
 import { clsx } from "clsx";
 import { observer } from "mobx-react";
+import { useEffect, useRef } from "react";
 import { EruptionType } from "../../models/eruption";
 import { lavaSimulation } from "../../stores/lava-simulation-store";
 
@@ -37,6 +38,15 @@ const MultirunTableRow = observer(function MultirunTableRow_({ eruption }: IMult
 });
 
 const MultirunTableContent = observer(function MultirunTableContent_() {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const rowCount = lavaSimulation.multirunEruptions.length;
+
+  // Keep the newest row in view as eruptions are added
+  useEffect(() => {
+    const scroller = scrollerRef.current;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }, [rowCount]);
+
   if (!lavaSimulation.hasMultirunTable) {
     return (
       <div className="multirun-empty">
@@ -48,21 +58,23 @@ const MultirunTableContent = observer(function MultirunTableContent_() {
   }
 
   return (
-    <table className="multirun-table">
-      <thead>
-        <tr>
-          <th className="run" scope="col">Run</th>
-          <th className="thickness" scope="col">Lava Thickness (m)</th>
-          <th className="volume" scope="col">Eruption Volume (m<sup>3</sup>)</th>
-          <th className="area" scope="col">Total Area Covered (acres)</th>
-        </tr>
-      </thead>
-      <tbody>
-        {lavaSimulation.multirunEruptions.map(eruption => (
-          <MultirunTableRow key={eruption.id} eruption={eruption} />
-        ))}
-      </tbody>
-    </table>
+    <div className="multirun-table-scroller" ref={scrollerRef}>
+      <table className="multirun-table">
+        <thead>
+          <tr>
+            <th className="run" scope="col">Run</th>
+            <th className="thickness" scope="col">Lava Thickness (m)</th>
+            <th className="volume" scope="col">Eruption Volume (m<sup>3</sup>)</th>
+            <th className="area" scope="col">Total Area Covered (acres)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lavaSimulation.multirunEruptions.map(eruption => (
+            <MultirunTableRow key={eruption.id} eruption={eruption} />
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 });
 

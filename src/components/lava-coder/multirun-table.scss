@@ -21,15 +21,19 @@ $multirun-table-margin: 5px;
   text-align: center;
 }
 
+.multirun-table-scroller {
+  margin: $multirun-table-margin;
+  max-height: calc(100% - 2 * #{$multirun-table-margin});
+  overflow-y: auto;
+}
+
 .multirun-table {
   background-color: white;
-  border-collapse: collapse;
-  border-left: $multirun-table-border;
-  border-top: $multirun-table-border;
-  box-sizing: border-box;
-  margin: $multirun-table-margin;
+  // Collapsed borders do not move with a sticky header, so each cell draws its own
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
-  width: calc(100% - 2 * #{$multirun-table-margin});
+  width: 100%;
 
   th, td {
     border-bottom: $multirun-table-border;
@@ -37,9 +41,16 @@ $multirun-table-margin: 5px;
     text-align: center;
   }
 
+  .run {
+    border-left: $multirun-table-border;
+  }
+
   th {
     background-color: #f0f0f0;
+    border-top: $multirun-table-border;
     height: 47px;
+    position: sticky;
+    top: 0;
 
     &.run {
       width: 16%;
