@@ -6,7 +6,7 @@ import { DataRow, DataTable, DataTableType } from "../models/data-table";
 import { EruptionHistory, EruptionType } from "../models/eruption";
 import {
   defaultEruptionVolume, defaultResidual, defaultShowWindPattern, defaultVentLatitude, defaultVentLongitude,
-  flagLabels, kMaxMultirunRows, kSquareMetersPerAcre, maxFlags
+  flagLabels, kSquareMetersPerAcre, maxFlags
 } from "../simulations/lava-coder/lava-constants";
 import LavaWorker from "../simulations/lava-coder/lava.worker";
 import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
@@ -83,9 +83,7 @@ export const LavaSimulationStore = types
       const startId = self.multirunTableStartId;
       if (startId == null) return [];
 
-      return self.eruptionHistory.orderedEruptions
-        .filter(eruption => eruption.id >= startId)
-        .slice(0, kMaxMultirunRows);
+      return self.eruptionHistory.orderedEruptions.filter(eruption => eruption.id >= startId);
     },
     get selectedEruption() {
       return self.selectedEruptionId != null ? self.eruptionHistory.getEruption(self.selectedEruptionId) : undefined;

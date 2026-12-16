@@ -21,7 +21,7 @@ class MockWorker {
 jest.mock("../simulations/lava-coder/lava.worker", () => ({ __esModule: true, default: MockWorker }));
 jest.mock("../simulations/lava-coder/vog.worker", () => ({ __esModule: true, default: MockWorker }));
 
-import { kMaxMultirunRows, kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
+import { kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
 import { eruptionFootprints, LavaSimulationModelType, LavaSimulationStore } from "./lava-simulation-store";
 import { uiStore } from "./ui-store";
 
@@ -269,13 +269,14 @@ describe("lava simulation store eruptions", () => {
       expect(sim.multirunEruptions.map(eruption => eruption.id)).toEqual([3]);
     });
 
-    it("stops adding rows at the limit while eruptions continue", () => {
+    it("keeps a row for every eruption, however many there are", () => {
+      const eruptionCount = 12;
       sim.newMultirunTable();
-      completeEruptions(kMaxMultirunRows + 2);
+      completeEruptions(eruptionCount);
 
-      expect(sim.eruptionHistory.orderedEruptions.length).toBe(kMaxMultirunRows + 2);
-      expect(sim.multirunEruptions.length).toBe(kMaxMultirunRows);
-      expect(sim.multirunEruptions[kMaxMultirunRows - 1].id).toBe(kMaxMultirunRows);
+      expect(sim.multirunEruptions.length).toBe(eruptionCount);
+      expect(sim.multirunEruptions.map(eruption => eruption.id))
+        .toEqual(sim.eruptionHistory.orderedEruptions.map(eruption => eruption.id));
     });
 
     it("keeps one row when an incomplete eruption is replaced", () => {
