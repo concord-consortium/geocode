@@ -1,9 +1,10 @@
-import RawWindDataSet from "../assets/data/winds_Cerro_Negro.csv";
-import RawPositionTimeData, { filterStationByPositionData } from "../assets/data/seismic/position-time-data";
+import { csvParse } from "d3";
+import { observable, runInAction } from "mobx";
+import WindDataCSV from "../assets/data/winds_Cerro_Negro.csv?raw";
+import { filterStationByPositionData, positionDataUrls } from "../assets/data/seismic/position-time-data";
 
 interface DatasetCase {[key: string]: number | Date; }
 export type Dataset = DatasetCase[];
-interface DatasetLibrary {[name: string]: Dataset; }
 
 type DatasetName = "Wind Data";         // currently only one option
 export const WIND_DATA = "Wind Data";
@@ -13,33 +14,63 @@ export interface Filter {[key: string]: number | Range; }
 export interface TimeRange {from?: Date; to?: Date; duration?: number; }
 export interface ProtoTimeRange {from?: string; to?: string; duration?: number; }
 
-// dsv-loader loads in all data as strings. For now we know they are all numbers, so we can quick-convert
-const WindDataSet: Dataset = RawWindDataSet.map((item: any) => {
-  for (const key of Object.keys(item)) {
-    item[key] = parseFloat(item[key]);
+// csvParse gives every value as a string. Every column holds numbers, except a position CSV's Date.
+const convertRow = (row: Record<string, string | undefined>): DatasetCase => {
+  const item: DatasetCase = {};
+  for (const key of Object.keys(row)) {
+    item[key] = key === "Date" ? new Date(row[key] ?? "") : parseFloat(row[key] ?? "");
   }
   return item;
-});
+};
+
+// a plain array, without the `columns` property csvParse adds
+const WindDataSet: Dataset = [...csvParse(WindDataCSV, convertRow)];
 
 const datasets: {[key in DatasetName]: any} = {
   [WIND_DATA]: WindDataSet
 };
 
 // We're treating the position data sets separately, instead of trying to shoe-horn into the
-// `datasets` object, since we always know if we're trying to get one or the other
-const PositionTimeDataSets: DatasetLibrary = {};
-for (const name of Object.keys(RawPositionTimeData)) {
-  PositionTimeDataSets[name] = (RawPositionTimeData as any)[name].map((item: any) => {
-    for (const key of Object.keys(item)) {
-      if (key === "Date") {
-        item[key] = new Date(item[key]);
-      } else {
-        item[key] = parseFloat(item[key]);
-      }
-    }
-    return item;
-  });
-}
+// `datasets` object, since we always know if we're trying to get one or the other.
+// Each station's data is a separate file, downloaded the first time it's needed.
+export type GPSLoadState = "loading" | "loaded" | "failed";
+// observable, so components re-render when a station's download starts, finishes or fails
+const positionDataSets = observable.map<string, Dataset>({}, { deep: false });
+const positionDataLoadStates = observable.map<string, GPSLoadState>();
+// The pending or completed download for each station. Sharing the promise means that callers
+// asking for the same station at once share one download.
+const positionDataRequests = new Map<string, Promise<Dataset>>();
+
+// a download that takes longer than this fails, so that it can be tried again
+export const POSITION_DATA_TIMEOUT_MS = 30000;
+const POSITION_DATA_COLUMNS = ["Date", "North (mm)", "East (mm)"];
+
+const parsePositionData = (text: string, url: string): Dataset => {
+  const rows = csvParse(text, convertRow);
+  // a server or network can answer with something other than the CSV, such as an HTML page
+  const notPositionData = () => new Error(`${url} is not GPS position data.`);
+  if (POSITION_DATA_COLUMNS.some(column => !rows.columns.includes(column))) throw notPositionData();
+  // some files end in a truncated row
+  const validRows = rows.filter(row => !isNaN((row.Date as Date).getTime()) &&
+                                       Number.isFinite(row["North (mm)"]) && Number.isFinite(row["East (mm)"]));
+  if (!validRows.length) throw notPositionData();
+  return validRows;
+};
+
+const fetchPositionData = async (name: string): Promise<Dataset> => {
+  const urls: Record<string, string> = positionDataUrls;
+  const url = Object.prototype.hasOwnProperty.call(urls, name) ? urls[name] : undefined;
+  if (!url) throw new Error(`There is no position data for GPS station ${name}.`);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), POSITION_DATA_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Downloading ${url} failed with status ${response.status}.`);
+    return parsePositionData(await response.text(), url);
+  } finally {
+    clearTimeout(timeout);
+  }
+};
 
 export const Datasets = {
 
@@ -91,10 +122,44 @@ export const Datasets = {
     });
   },
 
-  getGPSPositionTimeData(name: string, timeRange?: TimeRange) {
-    const dataSet = (PositionTimeDataSets as any)[name] as Dataset;
+  /**
+   * Downloads a GPS station's position data, if it hasn't been downloaded yet.
+   * After the promise resolves, getGPSPositionTimeData returns the station's data.
+   */
+  loadGPSPositionTimeData(name: string): Promise<Dataset> {
+    let request = positionDataRequests.get(name);
+    if (!request) {
+      runInAction(() => positionDataLoadStates.set(name, "loading"));
+      request = fetchPositionData(name).then(
+        dataSet => {
+          runInAction(() => {
+            positionDataSets.set(name, dataSet);
+            positionDataLoadStates.set(name, "loaded");
+          });
+          return dataSet;
+        },
+        error => {
+          console.warn(`The GPS data for station ${name} could not be downloaded.`, error);
+          // forget the failed download, so that a later request tries again
+          positionDataRequests.delete(name);
+          runInAction(() => positionDataLoadStates.set(name, "failed"));
+          throw error;
+        });
+      positionDataRequests.set(name, request);
+    }
+    return request;
+  },
+
+  getGPSLoadState(name: string): GPSLoadState | undefined {
+    return positionDataLoadStates.get(name);
+  },
+
+  // Returns the station's data, or undefined data if it hasn't been downloaded (see loadGPSPositionTimeData).
+  getGPSPositionTimeData(name: string, timeRange?: TimeRange): {data: Dataset | undefined, dataOffset: number} {
+    const dataSet = positionDataSets.get(name);
+    if (!dataSet) return {data: undefined, dataOffset: 0};
     let dataOffset = 0;
-    let filteredDataSet = Array.isArray(dataSet) ? [...dataSet] : dataSet;
+    let filteredDataSet = [...dataSet];
     if (timeRange) {
       if (timeRange.from) {
         const offsetIndex = filteredDataSet.findIndex(d => (d.Date as Date) >= timeRange.from!);
@@ -108,7 +173,7 @@ export const Datasets = {
       }
       if (timeRange.duration) {
         if (timeRange.to) {
-          filteredDataSet = filteredDataSet.splice(dataSet.length - timeRange.duration, timeRange.duration);
+          filteredDataSet = filteredDataSet.slice(Math.max(0, filteredDataSet.length - timeRange.duration));
         } else {
           filteredDataSet = filteredDataSet.splice(0, timeRange.duration);
         }

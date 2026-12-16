@@ -14,6 +14,7 @@ interface IProps {
   initialCode?: string;
   initialCodePath?: string;
   setBlocklyCode: (code: string, workspace: any) => void;
+  saveWorkspace: (workspace: any) => void;
   width: number;
   height: number;
   hideToolbox: boolean;
@@ -87,7 +88,7 @@ export default class BlocklyContainer extends React.Component<IProps, IState> {
   }
 
   private initializeBlockly = () => {
-    const {setBlocklyCode, hideToolbox} = this.props;
+    const {setBlocklyCode, saveWorkspace, hideToolbox} = this.props;
 
     javascriptGenerator.STATEMENT_PREFIX = "startStep(%1);\n";
     javascriptGenerator.STATEMENT_SUFFIX = "endStep();\n";
@@ -145,6 +146,13 @@ export default class BlocklyContainer extends React.Component<IProps, IState> {
     }
 
     const myUpdateFunction = (event: any) => {
+      // UI events (selecting a block, scrolling, focus changes) don't change the program. Regenerating the
+      // code for them would replace the interpreter and stop a program that has just started running.
+      if (event.isUiEvent) {
+        // the saved workspace records whether each block comment is open
+        if (event.type === Blockly.Events.BUBBLE_OPEN) saveWorkspace(this.workSpace);
+        return;
+      }
       const code = javascriptGenerator.workspaceToCode(this.workSpace);
       setBlocklyCode(code, this.workSpace);
     };

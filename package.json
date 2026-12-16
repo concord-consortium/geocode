@@ -12,11 +12,11 @@
       "<rootDir>src/setupTests.ts"
     ],
     "transform": {
-      "^.+\\.[jt]sx?$": "ts-jest"
+      "^.+\\.m?[jt]sx?$": "ts-jest"
     },
     "transformIgnorePatterns": [
       "/comments/ ESM-only modules (https://gist.github.com/sindresorhus/a39789f98801d908bbc7ff3ecc99d99c) that ts-jest must transform",
-      "/node_modules/(?!(@cesium/core|@cesium/engine|earcut|uuid)/)"
+      "/node_modules/(?!(@cesium/core|@cesium/engine|d3|d3-[^/]+|earcut|uuid)/)"
     ],
     "testRegex": "(/__tests__/.*|(\\.|/)(test|spec))\\.(jsx?|tsx?)$",
     "testPathIgnorePatterns": [
@@ -30,6 +30,8 @@
     "moduleNameMapper": {
       "^blockly/core$": "<rootDir>/node_modules/blockly/blockly_compressed.js",
       "\\.svg$": "<rootDir>/__mocks__/svgMock.js",
+      "\\.csv\\?raw$": "<rootDir>/__mocks__/csvTextMock.js",
+      "\\.csv$": "<rootDir>/__mocks__/fileMock.js",
       "\\.(jpg|jpeg|png|gif|asc|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga|xml)$": "<rootDir>/__mocks__/fileMock.js",
       "\\.(css|less|sass)$": "identity-obj-proxy"
     },
@@ -120,7 +122,6 @@
     "cypress-commands": "^3.0.0",
     "dotenv": "^18.0.10",
     "dotenv-webpack": "^10.0.0",
-    "dsv-loader": "^2.0.0",
     "eslint": "^9.39.5",
     "eslint-config-react": "^1.1.7",
     "eslint-import-resolver-typescript": "^4.4.6",

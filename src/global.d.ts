@@ -4,7 +4,15 @@ declare module "*.svg" {
 }
 
 declare module "*.asc";
-declare module "*.csv";
+// see the CSV rule in webpack.config.js
+declare module "*.csv" {
+  const url: string;
+  export default url;
+}
+declare module "*.csv?raw" {
+  const text: string;
+  export default text;
+}
 declare module "*.kml";
 declare module "*.png";
 declare module "*.vel";
