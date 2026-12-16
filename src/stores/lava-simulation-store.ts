@@ -6,7 +6,7 @@ import { DataRow, DataTable, DataTableType } from "../models/data-table";
 import { EruptionHistory, EruptionType } from "../models/eruption";
 import {
   defaultEruptionVolume, defaultResidual, defaultShowWindPattern, defaultVentLatitude, defaultVentLongitude,
-  flagLabels, kSquareMetersPerAcre, maxFlags
+  flagLabels, kMaxMultirunRows, kSquareMetersPerAcre, maxFlags
 } from "../simulations/lava-coder/lava-constants";
 import LavaWorker from "../simulations/lava-coder/lava.worker";
 import { AsciiRaster } from "../simulations/lava-coder/parse-ascii-raster";
@@ -58,6 +58,8 @@ export const LavaSimulationStore = types
     eruptionHistory: EruptionHistory.create(),
     currentEruption: undefined as EruptionType | undefined,
     selectedEruptionId: undefined as number | undefined,
+    // The id of the first eruption in the multirun table. Undefined when there is no table.
+    multirunTableStartId: undefined as number | undefined,
     showWindPattern: defaultShowWindPattern,
     flagLocations: observable.array<FlagLocation>([]),
     raster: null as AsciiRaster | null, // AsciiRaster
@@ -68,13 +70,30 @@ export const LavaSimulationStore = types
     windPattern: null as WindPattern | null
   }))
   .views((self) => ({
+    canSelect(eruption?: EruptionType) {
+      return !!eruption?.complete && !self.currentEruption;
+    },
+    get cellArea() {
+      return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
+    },
+    get hasMultirunTable() {
+      return self.multirunTableStartId != null;
+    },
+    get multirunEruptions() {
+      const startId = self.multirunTableStartId;
+      if (startId == null) return [];
+
+      return self.eruptionHistory.orderedEruptions
+        .filter(eruption => eruption.id >= startId)
+        .slice(0, kMaxMultirunRows);
+    },
     get selectedEruption() {
       return self.selectedEruptionId != null ? self.eruptionHistory.getEruption(self.selectedEruptionId) : undefined;
     }
   }))
   .views((self) => ({
-    get cellArea() {
-      return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
+    eruptionAcres(eruption?: EruptionType) {
+      return (eruption?.coveredCells ?? 0) * self.cellArea / kSquareMetersPerAcre;
     },
     get foregroundEruption() {
       return self.selectedEruption ?? self.eruptionHistory.latestEruption;
@@ -125,8 +144,7 @@ export const LavaSimulationStore = types
   }))
   .views((self) => ({
     get acresCovered() {
-      const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
-      return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+      return self.eruptionAcres(self.foregroundEruption);
     },
     get pulseCount() {
       return self.foregroundEruption?.pulseCount ?? 0;
@@ -163,6 +181,9 @@ export const LavaSimulationStore = types
     clearFlagPositions() {
       self.flagLocations.clear();
     },
+    clearMultirunTable() {
+      self.multirunTableStartId = undefined;
+    },
     completeEruption() {
       const eruption = self.currentEruption;
       if (!eruption) return;
@@ -181,6 +202,9 @@ export const LavaSimulationStore = types
     },
     newDataTable() {
       self.dataTable = DataTable.create();
+    },
+    newMultirunTable() {
+      self.multirunTableStartId = self.eruptionHistory.nextId;
     },
     pause() {
       self.paused = true;
@@ -203,7 +227,7 @@ export const LavaSimulationStore = types
         return;
       }
 
-      if (self.currentEruption || !self.eruptionHistory.getEruption(id)?.complete) return;
+      if (!self.canSelect(self.eruptionHistory.getEruption(id))) return;
 
       self.selectedEruptionId = id;
     },
@@ -361,6 +385,7 @@ export const LavaSimulationStore = types
       self.resetDefaults();
       self.clearFlagPositions();
       self.clearDataTable();
+      self.clearMultirunTable();
       self.clearEruptions();
       ++self.resetCount;
     }

@@ -37,3 +37,6 @@ export const flagLabelInfo = {
   [flagLabels[2]]: { xOffset: 0, yOffset: -21 },
   [flagLabels[3]]: { xOffset: 1.5, yOffset: -21 },
 };
+
+// Eruptions after this many still run, but are not added to the multirun table
+export const kMaxMultirunRows = 5;

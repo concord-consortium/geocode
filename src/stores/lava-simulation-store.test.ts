@@ -21,7 +21,7 @@ class MockWorker {
 jest.mock("../simulations/lava-coder/lava.worker", () => ({ __esModule: true, default: MockWorker }));
 jest.mock("../simulations/lava-coder/vog.worker", () => ({ __esModule: true, default: MockWorker }));
 
-import { kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
+import { kMaxMultirunRows, kSquareMetersPerAcre } from "../simulations/lava-coder/lava-constants";
 import { eruptionFootprints, LavaSimulationModelType, LavaSimulationStore } from "./lava-simulation-store";
 import { uiStore } from "./ui-store";
 
@@ -47,6 +47,13 @@ describe("lava simulation store eruptions", () => {
     sim = LavaSimulationStore.create({});
     sim.setRaster({ header: { cellsize: kCellSize } } as any);
   });
+
+  function completeEruptions(count: number) {
+    for (let i = 0; i < count; i++) {
+      sim.runSimulation("lava");
+      sendLavaGrid(MockWorker.instances[MockWorker.instances.length - 1], true);
+    }
+  }
 
   it("records an eruption when a lava run starts", () => {
     sim.setResidual(7);
@@ -174,13 +181,6 @@ describe("lava simulation store eruptions", () => {
   });
 
   describe("foreground eruption", () => {
-    function completeEruptions(count: number) {
-      for (let i = 0; i < count; i++) {
-        sim.runSimulation("lava");
-        sendLavaGrid(MockWorker.instances[MockWorker.instances.length - 1], true);
-      }
-    }
-
     it("is undefined before any eruption", () => {
       expect(sim.foregroundEruption).toBeUndefined();
     });
@@ -241,6 +241,93 @@ describe("lava simulation store eruptions", () => {
 
       sim.reset();
       expect(sim.selectedEruptionId).toBeUndefined();
+    });
+  });
+
+  describe("multirun table", () => {
+    it("does not exist until it is created", () => {
+      completeEruptions(1);
+
+      expect(sim.hasMultirunTable).toBe(false);
+      expect(sim.multirunEruptions).toEqual([]);
+    });
+
+    it("lists eruptions from the moment they start", () => {
+      sim.newMultirunTable();
+      sim.runSimulation("lava");
+
+      expect(sim.hasMultirunTable).toBe(true);
+      expect(sim.multirunEruptions.map(eruption => eruption.id)).toEqual([1]);
+      expect(sim.multirunEruptions[0].complete).toBe(false);
+    });
+
+    it("leaves out eruptions that started before the table was created", () => {
+      completeEruptions(2);
+      sim.newMultirunTable();
+      completeEruptions(1);
+
+      expect(sim.multirunEruptions.map(eruption => eruption.id)).toEqual([3]);
+    });
+
+    it("stops adding rows at the limit while eruptions continue", () => {
+      sim.newMultirunTable();
+      completeEruptions(kMaxMultirunRows + 2);
+
+      expect(sim.eruptionHistory.orderedEruptions.length).toBe(kMaxMultirunRows + 2);
+      expect(sim.multirunEruptions.length).toBe(kMaxMultirunRows);
+      expect(sim.multirunEruptions[kMaxMultirunRows - 1].id).toBe(kMaxMultirunRows);
+    });
+
+    it("keeps one row when an incomplete eruption is replaced", () => {
+      sim.newMultirunTable();
+      sim.runSimulation("lava");
+      expect(sim.multirunEruptions.length).toBe(1);
+
+      sim.runSimulation("lava");
+      expect(sim.multirunEruptions.length).toBe(1);
+    });
+
+    it("adds no row for a vog-only run", () => {
+      sim.newMultirunTable();
+      sim.runSimulation("vog");
+      sendVogComplete(MockWorker.instances[0]);
+
+      expect(sim.multirunEruptions).toEqual([]);
+    });
+
+    it("reports the area covered by any eruption", () => {
+      completeEruptions(1);
+      sim.runSimulation("lava");
+      sendLavaGrid(MockWorker.instances[1], true, [[1, 1], [1, 1]]);
+
+      const [first, second] = sim.eruptionHistory.orderedEruptions;
+      expect(sim.eruptionAcres(first)).toBeCloseTo(3 * kCellSize ** 2 / kSquareMetersPerAcre);
+      expect(sim.eruptionAcres(second)).toBeCloseTo(4 * kCellSize ** 2 / kSquareMetersPerAcre);
+      expect(sim.acresCovered).toBeCloseTo(sim.eruptionAcres(second));
+    });
+
+    it("allows selecting a completed eruption only when none is in progress", () => {
+      expect(sim.canSelect(undefined)).toBe(false);
+
+      completeEruptions(1);
+      const first = sim.eruptionHistory.getEruption(1);
+      expect(sim.canSelect(first)).toBe(true);
+
+      sim.runSimulation("lava");
+      expect(sim.canSelect(first)).toBe(false);
+      expect(sim.canSelect(sim.currentEruption)).toBe(false);
+    });
+
+    it("is removed by clearMultirunTable and by reset", () => {
+      sim.newMultirunTable();
+      expect(sim.hasMultirunTable).toBe(true);
+      sim.clearMultirunTable();
+      expect(sim.hasMultirunTable).toBe(false);
+
+      sim.newMultirunTable();
+      expect(sim.hasMultirunTable).toBe(true);
+      sim.reset();
+      expect(sim.hasMultirunTable).toBe(false);
     });
   });
 });
