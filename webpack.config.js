@@ -133,7 +133,9 @@ module.exports = (env, argv) => {
           test: /\.vel$/i,
           type: 'asset/resource', // Emits a separate file and exports the URL
           generator: {
-            filename: 'assets/data/[name].[contenthash:8][ext]'
+            // The deploy serves an unknown extension like .vel as binary data, which CloudFront doesn't compress.
+            // As .txt it's served as text, which CloudFront compresses.
+            filename: 'assets/data/[name].[contenthash:8].txt'
           }
         },
         {
