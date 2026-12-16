@@ -4,7 +4,7 @@
 import { LavaMapTypes, uiStore } from "./ui-store";
 
 describe("map types", () => {
-  // Runs first, before other tests change the map type. This file's page is on localhost, which used to start in Develop.
+  // Runs first, before other tests change the map type.
   it("starts in Terrain", () => {
     expect(uiStore.mapType).toBe("terrain");
   });
@@ -21,6 +21,12 @@ describe("map types", () => {
 
   it("loads a saved state from when the map type was called Vivid as Terrain", () => {
     uiStore.loadAuthorSettingsData({ mapType: "vivid" });
+    expect(uiStore.mapType).toBe("terrain");
+  });
+
+  it("loads a saved Develop map type, which no longer exists, as Terrain", () => {
+    uiStore.loadAuthorSettingsData({ mapType: "street" });
+    uiStore.loadAuthorSettingsData({ mapType: "develop" });
     expect(uiStore.mapType).toBe("terrain");
   });
 

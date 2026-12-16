@@ -49,7 +49,6 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   } = uiStore;
   const [lavaCoderElt, setLavaCoderElt] = useState<HTMLDivElement | null>(null);
   const mapLabels: Record<LavaMapType, string> = {
-    develop: "Develop",
     terrain: "Terrain",
     terrainWithLabels: "Labeled",
     street: "Street"
@@ -154,7 +153,6 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   function toggleMapType() {
     const availableMapTypes = LavaMapTypes.filter(type => {
-      if (type === "develop") return false; // development map type is not available via toggle
       if (type === "terrain" && !showMapTypeTerrain) return false;
       if (type === "terrainWithLabels" && !showMapTypeLabeledTerrain) return false;
       if (type === "street" && !showMapTypeStreet) return false;
