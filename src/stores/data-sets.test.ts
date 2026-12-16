@@ -155,11 +155,53 @@ describe("GPS position data", () => {
 });
 
 describe("wind data", () => {
-  it("converts every value to a number", async () => {
-    const { Datasets } = await import("./data-sets");
-    expect(Datasets.getAllData(WIND_DATA)).toEqual([
-      { id: 1, speed: 13.7, direction: 255.1 },
-      { id: 2, speed: 14, direction: 260.5 }
+  const windCsv = [
+    "id,year,month,day,hour,elevation,speed,direction",
+    "1,2008,1,1,0,1504,13.7,255.1",
+    "2,2008,1,1,6,1530,14.0,260.5",
+    ""
+  ].join("\n");
+
+  let Datasets: typeof DatasetsType;
+  let fetchMock: jest.Mock;
+
+  beforeEach(async () => {
+    // each test starts with nothing downloaded
+    jest.resetModules();
+    Datasets = (await import("./data-sets")).Datasets;
+    fetchMock = jest.fn(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(windCsv) }));
+    (globalThis as any).fetch = fetchMock;
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    delete (globalThis as any).fetch;
+    jest.restoreAllMocks();
+  });
+
+  it("isn't downloaded until it's needed, and converts every value to a number", async () => {
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toEqual([
+      { id: 1, year: 2008, month: 1, day: 1, hour: 0, elevation: 1504, speed: 13.7, direction: 255.1 },
+      { id: 2, year: 2008, month: 1, day: 1, hour: 6, elevation: 1530, speed: 14, direction: 260.5 }
     ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a truncated last row", async () => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
+                                                             text: () => Promise.resolve(`${windCsv}3,2008,1,1,12,15`) }));
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toHaveLength(2);
+  });
+
+  it.each([
+    ["an empty file", ""],
+    ["an HTML page", "<!DOCTYPE html>\n<html><body>Sign in to the network</body></html>\n"],
+    ["no row with a speed and direction", "id,year,month,day,hour,elevation,speed,direction\n1,2008,1,1,0,1504,,\n"],
+  ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(body) }));
+    await expect(Datasets.loadAllData(WIND_DATA)).rejects.toThrow("is not wind data");
+
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toHaveLength(2);
   });
 });

@@ -4,7 +4,7 @@ import { CanvasD3RadialChart } from "./canvas-d3-radial-chart";
 import styled from "styled-components";
 import { inject, observer } from "mobx-react";
 import { BaseComponent } from "../base";
-import { Datasets } from "../../stores/data-sets";
+import { Datasets, WIND_DATA } from "../../stores/data-sets";
 import { timeParse } from "d3";
 import { SvgD3ScatterChart } from "./svg-d3-scatter-chart";
 
@@ -117,8 +117,15 @@ export class ChartPanel extends BaseComponent<IProps, IState> {
   }
 
   private addDemoChart = (type: "all-time-scatter" | "month-scatter" | "radial-arrows" | "radial-dots", size: 0|1) => {
-    return () => {
-      const allData = Datasets.getAllData("Wind Data");
+    return async () => {
+      // `any`, as before: the demo code below reads the rows' fields loosely
+      let allData: any[];
+      try {
+        allData = await Datasets.loadAllData(WIND_DATA);
+      } catch {
+        // the loader logs the failure; these charts are a developer option, so that's enough
+        return;
+      }
       const numPoints = size === 0 ? 500 : 16000;
       const sample = numPoints === 16000 ?
         allData :

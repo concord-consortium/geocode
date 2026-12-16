@@ -120,18 +120,10 @@ module.exports = (env, argv) => {
         },
         {
           test: /\.csv$/,
-          oneOf: [
-            {
-              resourceQuery: /^\?raw$/,
-              type: 'asset/source'  // Exports the file's text
-            },
-            {
-              type: 'asset/resource', // Emits a separate file and exports the URL
-              generator: {
-                filename: 'assets/data/[name].[contenthash:8][ext]'
-              }
-            }
-          ]
+          type: 'asset/resource', // Emits a separate file and exports the URL
+          generator: {
+            filename: 'assets/data/[name].[contenthash:8][ext]'
+          }
         },
         {
           test: /\.(txt|vel)$/i,

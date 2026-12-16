@@ -1,5 +1,5 @@
 import { csvParse } from "d3";
-import WindDataCSV from "../assets/data/winds_Cerro_Negro.csv?raw";
+import windDataUrl from "../assets/data/winds_Cerro_Negro.csv";
 import { filterStationByPositionData, positionDataUrls } from "../assets/data/seismic/position-time-data";
 import { createDataLoader, fetchText, LoadState } from "../utilities/data-loader";
 
@@ -23,12 +23,27 @@ const convertRow = (row: Record<string, string | undefined>): DatasetCase => {
   return item;
 };
 
-// a plain array, without the `columns` property csvParse adds
-const WindDataSet: Dataset = [...csvParse(WindDataCSV, convertRow)];
-
-const datasets: {[key in DatasetName]: any} = {
-  [WIND_DATA]: WindDataSet
+// Each dataset is downloaded the first time it's needed.
+const datasetUrls: Record<DatasetName, string> = {
+  [WIND_DATA]: windDataUrl
 };
+const WIND_DATA_COLUMNS = ["year", "month", "day", "hour", "elevation", "speed", "direction"];
+
+const parseWindData = (text: string, url: string): Dataset => {
+  const rows = csvParse(text, convertRow);
+  // a server or network can answer with something other than the CSV, such as an HTML page
+  const notWindData = () => new Error(`${url} is not wind data.`);
+  if (WIND_DATA_COLUMNS.some(column => !rows.columns.includes(column))) throw notWindData();
+  // a plain array, without the `columns` property csvParse adds, and without any truncated row
+  const validRows = rows.filter(row => Number.isFinite(row.speed) && Number.isFinite(row.direction));
+  if (!validRows.length) throw notWindData();
+  return validRows;
+};
+
+const datasets = createDataLoader(async (name: string) => {
+  const url = datasetUrls[name as DatasetName];
+  return parseWindData(await fetchText(url), url);
+}, name => `The ${name.toLowerCase()}`);
 
 // We're treating the position data sets separately, instead of trying to shoe-horn into the
 // `datasets` object, since we always know if we're trying to get one or the other.
@@ -58,8 +73,9 @@ const positionData = createDataLoader(async (name: string) => {
 
 export const Datasets = {
 
-  getAllData(name: DatasetName) {
-    return datasets[name];
+  /** Downloads the dataset, if it hasn't been downloaded yet. */
+  loadAllData(name: DatasetName): Promise<Dataset> {
+    return datasets.load(name);
   },
 
   getRandomSampleWithReplacement(dataset: Dataset, sampleSize: number): Dataset {

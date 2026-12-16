@@ -30,7 +30,6 @@
     "moduleNameMapper": {
       "^blockly/core$": "<rootDir>/node_modules/blockly/blockly_compressed.js",
       "\\.svg$": "<rootDir>/__mocks__/svgMock.js",
-      "\\.csv\\?raw$": "<rootDir>/__mocks__/csvTextMock.js",
       "\\.csv$": "<rootDir>/__mocks__/fileMock.js",
       "\\.(jpg|jpeg|png|gif|asc|eot|otf|webp|svg|ttf|woff|woff2|mp4|webm|wav|mp3|m4a|aac|oga|xml)$": "<rootDir>/__mocks__/fileMock.js",
       "\\.(css|less|sass)$": "identity-obj-proxy"

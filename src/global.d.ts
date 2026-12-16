@@ -9,10 +9,6 @@ declare module "*.csv" {
   const url: string;
   export default url;
 }
-declare module "*.csv?raw" {
-  const text: string;
-  export default text;
-}
 declare module "*.kml";
 declare module "*.png";
 declare module "*.vel";

@@ -2,7 +2,7 @@ import Interpreter from "js-interpreter";
 import { StationData } from "../deformation";
 import { IBlocklyWorkspace } from "../interfaces";
 import { maxFlags } from "../simulations/lava-coder/lava-constants";
-import { Datasets, Dataset, Filter, ProtoTimeRange, TimeRange } from "../stores/data-sets";
+import { Datasets, Dataset, Filter, ProtoTimeRange, TimeRange, WIND_DATA } from "../stores/data-sets";
 import { lavaSimulation } from "../stores/lava-simulation-store";
 import { ColorMethod } from "../stores/seismic-simulation-store";
 import { IStore } from "../stores/stores";
@@ -59,14 +59,15 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     // `isCurrent` reports whether this program is still the one loaded (see currentInterpreter); a function
     // should not call `done` once it isn't.
     const addAsyncFunc = (name: string,
-                          func: (args: any, done: () => void, isCurrent: () => boolean) => void) => {
+                          func: (args: any, done: (result?: any) => void, isCurrent: () => boolean) => void) => {
       const unwrappingFunction = (...args: any) => {
         const callback = args.pop();
         const params = firstParam(args);
         asyncCalls.pending++;
-        const done = () => {
+        // `result` becomes the call's value in the program, like the value a function added with addFunc returns
+        const done = (result?: any) => {
           asyncCalls.pending--;
-          callback();
+          callback(result);
           if (asyncCalls.pending === 0) {
             asyncCalls.onReady.splice(0).forEach(onReady => onReady());
           }
@@ -401,11 +402,19 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     /** ==== Data and graphing ==== */
 
-    addFunc("getAllWindData", () => {
-      // all data returned by functions must be wrapped in `{ data: ret }`
-      return {
-        data: Datasets.getAllData("Wind Data")
-      };
+    addAsyncFunc("getAllWindData", (_params, done, isCurrent) => {
+      // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires
+      Datasets.loadAllData(WIND_DATA).then(
+        dataset => {
+          // all data returned by functions must be wrapped in `{ data: ret }`
+          if (isCurrent()) done({ data: dataset });
+        },
+        () => {
+          if (!isCurrent()) return;
+          // throwError resets the program, so it isn't resumed
+          blocklyController.throwError("The wind data could not be downloaded.\n" +
+                                       "Check your internet connection, or reload the page, and run the program again.");
+        });
     });
 
     addFunc("sampleDataset", (params: {dataset: Dataset, sampleSize: number}) => {
