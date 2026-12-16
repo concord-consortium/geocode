@@ -44,6 +44,9 @@ class ModelOptions {
     getShowDataOption(){
         return cy.get('.label-text').contains('Show data?').siblings('.checkbox-container').find('input');
     }
+    getShowMultirunOption(){
+        return cy.get('.label-text').contains('Show multirun?').siblings('.checkbox-container').find('input');
+    }
     getControlOptionFolderHeader(){
         return cy.get('li.folder .title').contains('Controls Options');
     }

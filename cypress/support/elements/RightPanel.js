@@ -8,6 +8,9 @@ class RightPanel {
     getDataTab(){
         return cy.get('[data-test=Data-tab]');
     }
+    getMultirunTab(){
+        return cy.get('[data-test=Multirun-tab]');
+    }
     getMonteCarloTab(){
         return cy.get('[data-test=Monte-Carlo-tab]');
     }
