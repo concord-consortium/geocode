@@ -47,9 +47,8 @@ function tileImageryLayers(v) {
   return tiles;
 }
 
-// Recreates the order of events behind a removed lava layer's leftover tile imagery: a layer whose provider
-// becomes ready after another layer was added has its tile imagery appended after that layer's, and is removed
-// and destroyed before the next frame.
+// Recreates CesiumGS/cesium#14192: removes and destroys a layer in the frame it becomes ready, after another layer
+// was added.
 function removeLayerAsItBecomesReady(v) {
   const layers = v.imageryLayers;
   const baseLayer = layers.get(layers.length - 1);

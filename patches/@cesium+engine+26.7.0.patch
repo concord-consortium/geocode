@@ -12,16 +12,15 @@ index 0b23dd4..bbcf2bc 100644
          const customData = tile.customData;
          for (const data of customData) {
 diff --git a/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTileProvider.js b/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTileProvider.js
-index b7d619f..eb43770 100644
+index b7d619f..0ea6ca5 100644
 --- a/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTileProvider.js
 +++ b/node_modules/@cesium/engine/Source/Scene/GlobeSurfaceTileProvider.js
-@@ -1335,32 +1335,18 @@ class GlobeSurfaceTileProvider {
+@@ -1335,32 +1335,17 @@ class GlobeSurfaceTileProvider {
    _onLayerRemoved(layer, index) {
      // destroy TileImagerys for this layer for all previously loaded tiles
      this._quadtree.forEachLoadedTile(function (tile) {
-+      // Remove every TileImagery for this layer. They aren't always contiguous: a layer that becomes ready after
-+      // it was added gets its TileImageries appended after those of any layer added since, and the leftover ones
-+      // would later call into the destroyed layer.
++      // A layer's TileImagerys aren't always contiguous: a layer that becomes ready after another layer
++      // was added gets its TileImagerys appended until the next sort.
        const tileImageryCollection = tile.data.imagery;
 -
 -      let startIndex = -1;
