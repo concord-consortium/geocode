@@ -130,6 +130,10 @@ export const LavaSimulationStore = types
     },
     get pulseCount() {
       return self.foregroundEruption?.pulseCount ?? 0;
+    },
+    // Eruption ids count up from 1 within a run of the code, since running the code resets the simulation.
+    get runNumber() {
+      return self.foregroundEruption?.id;
     }
   }))
   .actions((self) => ({

@@ -21,8 +21,9 @@
       height: 22px;
       justify-content: center;
       margin: 6px;
+      min-width: 112px;
+      padding: 0 8px;
       position: relative;
-      width: 112px;
 
       .fill {
         background-color: #FFB472;
@@ -41,9 +42,11 @@
         width: 100%;
       }
 
+      // In flow, so the label's width sets the bar's; positioned, so it draws above the fill.
       .label {
         font-size: 12px;
-        position: absolute;
+        position: relative;
+        white-space: nowrap;
       }
     }
   }
