@@ -2,7 +2,7 @@
 
 ## Current position and velocity data
 
-The velocity file, which includes the location for every GPS station, can be found at `data/seismic/cwu.final_nam14.vel`.
+The velocity file, which includes the location for every GPS station, can be found at `src/assets/data/seismic/cwu.final_nam14.vel`. It is a separate asset that the app downloads the first time a program uses the GPS stations. The build gives it a `.txt` extension, so that it is served as text, which CloudFront compresses.
 
 This data is from `ftp://data-out.unavco.org/pub/products/velocity/cwu.final_nam14.vel`, and fetched and cleaned using the `fetch-velocity-data.js` script. Note that this server [has been deprecated](https://www.unavco.org/data/gps-gnss/file-server/file-server-transition-notice.html) and so this section will need to be updated to accommodate more recent data. The `Position over time data` section has already been updated to use the new server.
 

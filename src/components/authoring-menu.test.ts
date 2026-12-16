@@ -3,12 +3,10 @@ import AuthoringMenu from "./authoring-menu";
 import { getAuthorableSettings, IStoreish } from "../stores/stores";
 import { uiStore } from "../stores/ui-store";
 
-// The stores import ES-module-only packages and the seismic station data, which Jest can't load.
-// The menu needs none of them.
+// The stores import ES-module-only packages, which Jest can't load. The menu needs none of them.
 jest.mock("delaunator", () => ({}));
 jest.mock("d3", () => ({}));
 jest.mock("../stores/data-sets", () => ({}));
-jest.mock("../utilities/unavco-data", () => ({ getGPSStations: () => [] }));
 
 // collects the path of every control in a rendered element tree
 function controlPaths(node: React.ReactNode): string[] {

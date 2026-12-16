@@ -31,10 +31,9 @@ const WIND_DATA_COLUMNS = ["year", "month", "day", "hour", "elevation", "speed",
 
 const parseWindData = (text: string, url: string): Dataset => {
   const rows = csvParse(text, convertRow);
-  // a server or network can answer with something other than the CSV, such as an HTML page
   const notWindData = () => new Error(`${url} is not wind data.`);
   if (WIND_DATA_COLUMNS.some(column => !rows.columns.includes(column))) throw notWindData();
-  // a plain array, without the `columns` property csvParse adds, and without any truncated row
+  // a plain array, without the `columns` property csvParse adds, and without rows missing a speed or direction
   const validRows = rows.filter(row => Number.isFinite(row.speed) && Number.isFinite(row.direction));
   if (!validRows.length) throw notWindData();
   return validRows;
@@ -54,7 +53,6 @@ const POSITION_DATA_COLUMNS = ["Date", "North (mm)", "East (mm)"];
 
 const parsePositionData = (text: string, url: string): Dataset => {
   const rows = csvParse(text, convertRow);
-  // a server or network can answer with something other than the CSV, such as an HTML page
   const notPositionData = () => new Error(`${url} is not GPS position data.`);
   if (POSITION_DATA_COLUMNS.some(column => !rows.columns.includes(column))) throw notPositionData();
   // some files end in a truncated row

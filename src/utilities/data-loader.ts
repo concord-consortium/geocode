@@ -2,17 +2,38 @@ import { observable, runInAction } from "mobx";
 
 export type LoadState = "loading" | "loaded" | "failed";
 
-// a download that takes longer than this fails, so that it can be tried again
+// a download that receives nothing for this long fails, so that it can be tried again
 export const DOWNLOAD_TIMEOUT_MS = 30000;
 
-/** Downloads a file's text. Fails if the server answers with an error status or the download times out. */
+/**
+ * Downloads a file's text. Fails if the server answers with an error status, or if the download stalls:
+ * the timeout restarts whenever data arrives, so a large file on a slow connection can take longer.
+ * Callers should check that the text is the data they expect: a server or network can answer with
+ * something else, such as an HTML page.
+ */
 export async function fetchText(url: string): Promise<string> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  const restartTimeout = () => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  };
+  restartTimeout();
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) throw new Error(`Downloading ${url} failed with status ${response.status}.`);
-    return await response.text();
+    if (!response.body) return await response.text();
+
+    // aborting the request makes `read` fail
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    for (;;) {
+      restartTimeout();
+      const { done, value } = await reader.read();
+      if (done) return text + decoder.decode();
+      text += decoder.decode(value, { stream: true });
+    }
   } finally {
     clearTimeout(timeout);
   }
@@ -37,8 +58,7 @@ export function createDataLoader<T>(download: (key: string) => Promise<T>,
   // observable, so components re-render when a download starts, finishes or fails
   const data = observable.map<string, T>({}, { deep: false });
   const loadStates = observable.map<string, LoadState>();
-  // Sharing the pending or completed download means that callers asking for the same key at once
-  // share one download.
+  // each key's pending or completed download, so callers share one request
   const requests = new Map<string, Promise<T>>();
 
   return {
@@ -46,7 +66,14 @@ export function createDataLoader<T>(download: (key: string) => Promise<T>,
       let request = requests.get(key);
       if (!request) {
         runInAction(() => loadStates.set(key, "loading"));
-        request = download(key).then(
+        let started: Promise<T>;
+        try {
+          started = download(key);
+        } catch (error) {
+          // an error `download` throws, rather than rejects with, is a failed download too
+          started = Promise.reject(error);
+        }
+        request = started.then(
           value => {
             runInAction(() => {
               data.set(key, value);

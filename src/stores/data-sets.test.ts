@@ -188,9 +188,12 @@ describe("wind data", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("drops a truncated last row", async () => {
+  it.each([
+    ["no direction", "3,2008,1,1,12,1504,13.3"],
+    ["no speed", "3,2008,1,1,12,1504,,268.3"],
+  ])("drops a row with %s, such as a truncated last row", async (_description, row) => {
     fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
-                                                             text: () => Promise.resolve(`${windCsv}3,2008,1,1,12,15`) }));
+                                                             text: () => Promise.resolve(`${windCsv}${row}`) }));
     await expect(Datasets.loadAllData(WIND_DATA)).resolves.toHaveLength(2);
   });
 
@@ -198,6 +201,7 @@ describe("wind data", () => {
     ["an empty file", ""],
     ["an HTML page", "<!DOCTYPE html>\n<html><body>Sign in to the network</body></html>\n"],
     ["no row with a speed and direction", "id,year,month,day,hour,elevation,speed,direction\n1,2008,1,1,0,1504,,\n"],
+    ["a file without the wind data's columns", "id,speed,direction\n1,13.7,255.1\n"],
   ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
     fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(body) }));
     await expect(Datasets.loadAllData(WIND_DATA)).rejects.toThrow("is not wind data");

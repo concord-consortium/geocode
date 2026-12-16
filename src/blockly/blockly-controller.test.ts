@@ -24,6 +24,20 @@ const mockRunSimulation = lavaSimulation.runSimulation as jest.Mock;
 // the simulation block's last call, which shows whether the block has finished
 const mockSetWindPattern = lavaSimulation.setWindPattern as jest.Mock;
 
+// lets promise callbacks run
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+// a promise, and functions that settle it later
+const deferred = <T>() => {
+  let resolve: (value: T) => void = () => undefined;
+  let reject: (error: Error) => void = () => undefined;
+  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
+  return { promise, resolve, reject };
+};
+
+// throwError shows its message with alert
+const spyOnAlert = () => jest.spyOn(window, "alert").mockImplementation(() => undefined);
+
 describe("BlocklyController.step", () => {
   // code like Blockly generates for a simulation block followed by another block
   const code = `
@@ -111,9 +125,6 @@ describe("BlocklyController.step with a Graph GPS location block", () => {
   let stores: ReturnType<typeof makeStores>;
   let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
 
-  // lets promise callbacks run
-  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
-
   beforeEach(() => {
     jest.spyOn(Datasets, "getGPSPositionTimeData").mockReturnValue({ data: [], dataOffset: 0 });
     stores = makeStores();
@@ -160,16 +171,11 @@ describe("BlocklyController.step with the All wind data block", () => {
   const windData = [{ speed: 13.7, direction: 255.1 }];
 
   let controller: BlocklyController;
-  let stores: ReturnType<typeof makeStores>;
   let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
-
-  // lets promise callbacks run
-  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
   beforeEach(() => {
     jest.spyOn(Datasets, "filter").mockReturnValue([]);
-    stores = makeStores();
-    controller = new BlocklyController(stores as unknown as IStore);
+    controller = new BlocklyController(makeStores() as unknown as IStore);
     workspace = { highlightBlock: jest.fn(), getBlocksByType: () => [] };
     controller.setCode(code, workspace);
   });
@@ -179,8 +185,13 @@ describe("BlocklyController.step with the All wind data block", () => {
   });
 
   it("gives the program the wind data once it's downloaded", async () => {
-    jest.spyOn(Datasets, "loadAllData").mockResolvedValue(windData);
+    const download = deferred<any>();
+    jest.spyOn(Datasets, "loadAllData").mockReturnValue(download.promise);
     controller.step();
+    await settle();
+    expect(Datasets.filter).not.toHaveBeenCalled();
+
+    download.resolve(windData);
     await settle();
     expect(Datasets.filter).toHaveBeenCalledWith(windData, {});
 
@@ -189,8 +200,7 @@ describe("BlocklyController.step with the All wind data block", () => {
   });
 
   it("stops the program with a message when the download fails", async () => {
-    // throwError shows its message with alert
-    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+    const alertMock = spyOnAlert();
     jest.spyOn(Datasets, "loadAllData").mockRejectedValue(new Error("no network"));
     controller.step();
     await settle();
@@ -198,15 +208,15 @@ describe("BlocklyController.step with the All wind data block", () => {
     expect(Datasets.filter).not.toHaveBeenCalled();
   });
 
-  it("ignores a download that finishes after a reset replaces the program", async () => {
-    let finishDownload: (() => void) | undefined;
-    jest.spyOn(Datasets, "loadAllData").mockReturnValue(
-      new Promise(resolve => { finishDownload = () => resolve(windData); }));
+  it("shows no message for a download that fails after a reset replaces the program", async () => {
+    const alertMock = spyOnAlert();
+    const download = deferred<any>();
+    jest.spyOn(Datasets, "loadAllData").mockReturnValue(download.promise);
     controller.step();
     controller.setCode(code, workspace);
-    finishDownload?.();
+    download.reject(new Error("no network"));
     await settle();
-    expect(Datasets.filter).not.toHaveBeenCalled();
+    expect(alertMock).not.toHaveBeenCalled();
   });
 });
 
@@ -225,16 +235,21 @@ describe("BlocklyController.step with the GPS stations blocks", () => {
   const stations = [{ id: "ACSX" }, { id: "AGMT" }];
 
   let controller: BlocklyController;
-  let stores: ReturnType<typeof makeStores> & { seismicSimulation: { allGPSStations: any[], showGPSStations: jest.Mock } };
+  let showGPSStations: jest.Mock;
   let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
-
-  // lets promise callbacks run
-  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  let download: ReturnType<typeof deferred<any>>;
 
   beforeEach(() => {
+    download = deferred<any>();
+    let downloaded = false;
+    // like the store, which has no stations until they're downloaded
+    jest.spyOn(unavcoData, "loadGPSStations").mockReturnValue(
+      download.promise.then(value => { downloaded = true; return value; }));
+    showGPSStations = jest.fn();
     const baseStores = makeStores();
-    stores = { ...baseStores,
-               seismicSimulation: { ...baseStores.seismicSimulation, allGPSStations: stations, showGPSStations: jest.fn() } };
+    const stores = { ...baseStores,
+                     seismicSimulation: { ...baseStores.seismicSimulation, showGPSStations,
+                                          get allGPSStations() { return downloaded ? stations : []; } } };
     controller = new BlocklyController(stores as unknown as IStore);
     workspace = { highlightBlock: jest.fn(), getBlocksByType: () => [] };
     controller.setCode(code, workspace);
@@ -244,29 +259,60 @@ describe("BlocklyController.step with the GPS stations blocks", () => {
     jest.restoreAllMocks();
   });
 
-  it("gives the program the stations once they're downloaded, and shows stations named by id", async () => {
-    jest.spyOn(unavcoData, "loadGPSStations").mockResolvedValue(stations as any);
+  it("waits for the stations, then shows them, including stations named by id", async () => {
     controller.step();
     await settle();
+    expect(showGPSStations).not.toHaveBeenCalled();
+
+    download.resolve(stations);
+    // getAllGPSStations and showGPSStations each wait for the download
     await settle();
-    expect(stores.seismicSimulation.showGPSStations).toHaveBeenLastCalledWith(stations);
+    await settle();
+    expect(showGPSStations).toHaveBeenLastCalledWith(stations);
 
     controller.step();
+    expect(showGPSStations).toHaveBeenCalledTimes(1);
     await settle();
-    expect(stores.seismicSimulation.showGPSStations).toHaveBeenLastCalledWith("AGMT");
+    expect(showGPSStations).toHaveBeenLastCalledWith("AGMT");
 
     controller.step();
     expect(workspace.highlightBlock).toHaveBeenLastCalledWith("next");
   });
 
   it("stops the program with a message when the download fails", async () => {
-    // throwError shows its message with alert
-    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
-    jest.spyOn(unavcoData, "loadGPSStations").mockRejectedValue(new Error("no network"));
+    const alertMock = spyOnAlert();
     controller.step();
+    download.reject(new Error("no network"));
     await settle();
     expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("The GPS station data could not be downloaded."));
-    expect(stores.seismicSimulation.showGPSStations).not.toHaveBeenCalled();
+    expect(showGPSStations).not.toHaveBeenCalled();
+  });
+
+  it("ignores a download that finishes or fails after a reset replaces the program", async () => {
+    const alertMock = spyOnAlert();
+    controller.setCode(`startStep("named");\nshowGPSStations("AGMT");\nendStep();`, workspace);
+    controller.step();
+    controller.setCode(code, workspace);
+    download.resolve(stations);
+    await settle();
+    expect(showGPSStations).not.toHaveBeenCalled();
+
+    // a failure after a reset
+    jest.spyOn(unavcoData, "loadGPSStations").mockRejectedValue(new Error("no network"));
+    controller.setCode(`startStep("named");\nshowGPSStations("AGMT");\nendStep();`, workspace);
+    controller.step();
+    controller.setCode(code, workspace);
+    await settle();
+    expect(alertMock).not.toHaveBeenCalled();
+  });
+
+  it("stops the program with a message when a Show GPS stations block has no stations", () => {
+    const alertMock = spyOnAlert();
+    controller.setCode(`startStep("empty");\nshowGPSStations();\nendStep();`, workspace);
+    controller.step();
+    expect(alertMock).toHaveBeenCalledWith(
+      expect.stringContaining('You must connect GPS stations to the "Show GPS stations" block.'));
+    expect(unavcoData.loadGPSStations).not.toHaveBeenCalled();
   });
 });
 
@@ -283,13 +329,14 @@ describe("BlocklyController.step with the Show wind pattern block", () => {
 
   let controller: BlocklyController;
   let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
-
-  // lets promise callbacks run
-  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  let download: ReturnType<typeof deferred<string>>;
+  let loadImage: jest.SpyInstance;
 
   beforeEach(() => {
     mockLavaSimulation.windPattern = "kona";
     mockLavaSimulation.setShowWindPattern.mockReset();
+    download = deferred<string>();
+    loadImage = jest.spyOn(windPatternImages, "loadWindPatternImage").mockReturnValue(download.promise);
     controller = new BlocklyController(makeStores() as unknown as IStore);
     workspace = { highlightBlock: jest.fn(), getBlocksByType: () => [] };
     controller.setCode(code, workspace);
@@ -301,14 +348,11 @@ describe("BlocklyController.step with the Show wind pattern block", () => {
   });
 
   it("shows the pattern once its image is downloaded", async () => {
-    let finishDownload: (() => void) | undefined;
-    const loadImage = jest.spyOn(windPatternImages, "loadWindPatternImage")
-      .mockImplementation(() => new Promise(resolve => { finishDownload = () => resolve("data:image/svg+xml,"); }));
     controller.step();
     expect(loadImage).toHaveBeenCalledWith("kona");
     expect(mockLavaSimulation.setShowWindPattern).not.toHaveBeenCalled();
 
-    finishDownload?.();
+    download.resolve("data:image/svg+xml,");
     await settle();
     expect(mockLavaSimulation.setShowWindPattern).toHaveBeenCalledWith(true);
 
@@ -317,19 +361,33 @@ describe("BlocklyController.step with the Show wind pattern block", () => {
   });
 
   it("stops the program with a message when the download fails", async () => {
-    // throwError shows its message with alert
-    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
-    jest.spyOn(windPatternImages, "loadWindPatternImage").mockRejectedValue(new Error("no network"));
+    const alertMock = spyOnAlert();
     controller.step();
+    download.reject(new Error("no network"));
     await settle();
     expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("The wind pattern image could not be downloaded."));
     expect(mockLavaSimulation.setShowWindPattern).not.toHaveBeenCalled();
   });
 
-  it("still asks for a wind pattern to be set first", () => {
+  it("ignores a download that finishes or fails after a reset replaces the program", async () => {
+    const alertMock = spyOnAlert();
+    controller.step();
+    controller.setCode(code, workspace);
+    download.resolve("data:image/svg+xml,");
+    await settle();
+    expect(mockLavaSimulation.setShowWindPattern).not.toHaveBeenCalled();
+
+    // a failure after a reset
+    loadImage.mockRejectedValue(new Error("no network"));
+    controller.step();
+    controller.setCode(code, workspace);
+    await settle();
+    expect(alertMock).not.toHaveBeenCalled();
+  });
+
+  it("asks for a wind pattern to be set first, without downloading an image", () => {
     mockLavaSimulation.windPattern = null;
-    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
-    const loadImage = jest.spyOn(windPatternImages, "loadWindPatternImage");
+    const alertMock = spyOnAlert();
     controller.step();
     expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("You must set the wind pattern"));
     expect(loadImage).not.toHaveBeenCalled();

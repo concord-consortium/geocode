@@ -23,23 +23,86 @@ describe("fetchText", () => {
     await expect(fetchText("file.txt")).rejects.toThrow("Downloading file.txt failed with status 404.");
   });
 
-  it("fails a download that takes too long", async () => {
-    jest.useFakeTimers();
-    try {
-      // a download that never finishes unless it's aborted
+  describe("timeout", () => {
+    // jsdom has no TextDecoder
+    const { TextDecoder: NodeTextDecoder } = jest.requireActual("util");
+    const encoder = { encode: (text: string) => Uint8Array.from(text, c => c.charCodeAt(0)) };
+
+    // a response body whose chunks arrive when `send` is called, or that fails when the request is aborted
+    const makeStreamingResponse = (signal: AbortSignal) => {
+      const pending: Array<{ resolve: (r: any) => void, reject: (e: Error) => void }> = [];
+      signal.addEventListener("abort", () => pending.splice(0).forEach(p => p.reject(new Error("aborted"))));
+      const read = () => new Promise((resolve, reject) => pending.push({ resolve, reject }));
+      const send = (chunk?: string) => pending.shift()?.resolve(chunk == null
+                                                                 ? { done: true, value: undefined }
+                                                                 : { done: false, value: encoder.encode(chunk) });
+      return { response: { ok: true, status: 200, body: { getReader: () => ({ read }) } }, send };
+    };
+
+    // lets the download's promise callbacks run
+    const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+    beforeEach(() => {
+      (globalThis as any).TextDecoder = NodeTextDecoder;
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+      delete (globalThis as any).TextDecoder;
+    });
+
+    it("fails a download that gets no answer", async () => {
+      // a request that never gets an answer unless it's aborted
       fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) =>
         new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))));
       let settled = false;
       const request = fetchText("file.txt").finally(() => { settled = true; });
       jest.advanceTimersByTime(DOWNLOAD_TIMEOUT_MS - 1);
-      await Promise.resolve();
+      await flush();
       expect(settled).toBe(false);
 
       jest.advanceTimersByTime(1);
       await expect(request).rejects.toThrow("aborted");
-    } finally {
-      jest.useRealTimers();
-    }
+    });
+
+    it("lets a download take longer than the timeout while data keeps arriving", async () => {
+      let send: (chunk?: string) => void = () => undefined;
+      fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) => {
+        const streaming = makeStreamingResponse(signal);
+        send = streaming.send;
+        return Promise.resolve(streaming.response);
+      });
+      const request = fetchText("file.txt");
+      for (const chunk of ["the ", "whole ", "text"]) {
+        await flush();
+        jest.advanceTimersByTime(DOWNLOAD_TIMEOUT_MS - 1);
+        send(chunk);
+      }
+      await flush();
+      send();
+      await expect(request).resolves.toBe("the whole text");
+    });
+
+    it("fails a download that stops receiving data", async () => {
+      let send: (chunk?: string) => void = () => undefined;
+      fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) => {
+        const streaming = makeStreamingResponse(signal);
+        send = streaming.send;
+        return Promise.resolve(streaming.response);
+      });
+      let settled = false;
+      const request = fetchText("file.txt").finally(() => { settled = true; });
+      await flush();
+      send("the ");
+      await flush();
+      jest.advanceTimersByTime(DOWNLOAD_TIMEOUT_MS - 1);
+      await flush();
+      expect(settled).toBe(false);
+
+      jest.advanceTimersByTime(1);
+      await expect(request).rejects.toThrow("aborted");
+    });
   });
 });
 
@@ -91,6 +154,15 @@ describe("createDataLoader", () => {
     await loader.load("a");
     expect(download).toHaveBeenCalledTimes(2);
     expect(loader.getLoadState("a")).toBe("loaded");
+  });
+
+  it("reports an error that the download function throws as a failed download", async () => {
+    const loader = createLoader();
+    download.mockImplementationOnce(() => { throw new Error("bad key"); });
+    await expect(loader.load("a")).rejects.toThrow("bad key");
+    expect(loader.getLoadState("a")).toBe("failed");
+
+    await expect(loader.load("a")).resolves.toBe("data for a");
   });
 
   it("notifies observers when the data arrives", async () => {

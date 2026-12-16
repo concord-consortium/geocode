@@ -9,6 +9,7 @@ import { IStore } from "../stores/stores";
 import { ITephraModelParams } from "../stores/tephra-simulation-store";
 import { uiStore } from "../stores/ui-store";
 import { SHOW_WIND_PATTERN } from "../strings/blockly-blocks/lava/simulate-lava";
+import { SHOW_GPS_STATIONS } from "../strings/blockly-blocks/seismic/seismic-gps-stations";
 import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { loadGPSStations } from "../utilities/unavco-data";
 import { loadWindPatternImage } from "../utilities/wind-pattern-images";
@@ -58,6 +59,7 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     // The program waits until `done` is called. js-interpreter calls the function first and pauses only
     // afterwards, so `done` must not be called synchronously: if it were, the program would never resume.
+    // Calling it from a promise's `then` is safe, since `then` always calls back asynchronously.
     // `isCurrent` reports whether this program is still the one loaded (see currentInterpreter); a function
     // should not call `done` once it isn't.
     const addAsyncFunc = (name: string,
@@ -66,7 +68,8 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         const callback = args.pop();
         const params = firstParam(args);
         asyncCalls.pending++;
-        // `result` becomes the call's value in the program, like the value a function added with addFunc returns
+        // `result` becomes the call's value in the program, like the value a function added with addFunc returns,
+        // so data must be wrapped in `{ data: ret }` the same way
         const done = (result?: any) => {
           asyncCalls.pending--;
           callback(result);
@@ -421,10 +424,8 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     /** ==== Data and graphing ==== */
 
     addAsyncFunc("getAllWindData", (_params, done, isCurrent) => {
-      // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires
       Datasets.loadAllData(WIND_DATA).then(
         dataset => {
-          // all data returned by functions must be wrapped in `{ data: ret }`
           if (isCurrent()) done({ data: dataset });
         },
         () => {
@@ -542,7 +543,6 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     /** ==== Seismic methods ==== */
 
     // The stations are downloaded the first time a program uses them.
-    // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires.
     addAsyncFunc("getAllGPSStations", (_params, done, isCurrent) => {
       loadGPSStations().then(
         () => {
@@ -554,7 +554,12 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     });
 
     // A program can name a station by its id, so this needs the stations too.
-    addAsyncFunc("showGPSStations", (stations: StationData[] | string, done, isCurrent) => {
+    addAsyncFunc("showGPSStations", (stations: StationData[] | string | undefined, done, isCurrent) => {
+      // the block's input is empty, or holds something other than stations
+      if (typeof stations !== "string" && !Array.isArray(stations)) {
+        blocklyController.throwError(`You must connect GPS stations to the "${SHOW_GPS_STATIONS}" block.`);
+        return;
+      }
       loadGPSStations().then(
         () => {
           if (!isCurrent()) return;
@@ -594,7 +599,6 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         to: toDate,
         duration: timeRange.duration ? timeRange.duration : undefined,
       };
-      // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires
       Datasets.loadGPSPositionTimeData(station).then(
         () => {
           if (!isCurrent()) return;

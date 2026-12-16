@@ -118,7 +118,7 @@ export class ChartPanel extends BaseComponent<IProps, IState> {
 
   private addDemoChart = (type: "all-time-scatter" | "month-scatter" | "radial-arrows" | "radial-dots", size: 0|1) => {
     return async () => {
-      // `any`, as before: the demo code below reads the rows' fields loosely
+      // `any`, because the demo code below reads the rows' fields loosely
       let allData: any[];
       try {
         allData = await Datasets.loadAllData(WIND_DATA);

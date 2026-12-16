@@ -1,3 +1,8 @@
+// see the .asset.svg rule in webpack.config.js; declared before "*.svg", so TypeScript uses it for these files
+declare module "*.asset.svg" {
+  const url: string;
+  export default url;
+}
 declare module "*.svg" {
   const content: any;
   export default content;

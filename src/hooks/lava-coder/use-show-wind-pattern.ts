@@ -17,13 +17,17 @@ const midLon = (minLon + maxLon) / 2;
 export function useShowWindPattern(viewer: CesiumWidget | null) {
   const windPatternVisualizationRef = useRef<Entity | undefined>(undefined);
   useEffect(() => {
-    return reaction(() => lavaSimulation.showWindPattern, (show) => {
+    // The image to show: the current pattern's, once a program has shown the pattern and its image has downloaded.
+    // Following the current pattern means that setting another pattern replaces the one on the map.
+    const imageToShow = () => {
+      const { showWindPattern, windPattern } = lavaSimulation;
+      return showWindPattern && windPattern ? getWindPatternImage(windPattern) : undefined;
+    };
+    return reaction(imageToShow, (svgUrl) => {
       if (windPatternVisualizationRef.current) viewer?.entities.remove(windPatternVisualizationRef.current);
+      windPatternVisualizationRef.current = undefined;
 
-      // the program downloads the image before it shows the pattern
-      const svgUrl = lavaSimulation.windPattern && getWindPatternImage(lavaSimulation.windPattern);
-      if (show && svgUrl) {
-
+      if (svgUrl) {
         windPatternVisualizationRef.current = viewer?.entities.add({
           position: Cartesian3.fromDegrees(midLon, midLat, heightMeters),
           rectangle: {

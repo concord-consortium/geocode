@@ -11,7 +11,6 @@ const patternNames: Record<WindPattern, string> = { kona: "Kona", trade: "trade"
 async function downloadImage(pattern: string) {
   const url = imageUrls[pattern as WindPattern];
   const svg = await fetchText(url);
-  // a server or network can answer with something other than the image, such as an HTML page
   if (!svg.includes("<svg")) throw new Error(`${url} is not an SVG image.`);
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

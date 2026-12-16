@@ -19,14 +19,10 @@ export const loadGPSStations = () => stationDataLoader.load(STATIONS);
 /** The GPS stations, or none if they haven't been downloaded. */
 export const getGPSStations = () => stationDataLoader.get(STATIONS) ?? [];
 
-/**
- * Downloads the offline UNAVCO velocity data in "../assets/data/seismic/cwu.final_nam14.vel" and returns
- * the stations within the bounds, which are passed on to the buildMesh() method.
- */
+/** Downloads UNAVCO's velocity file and returns the stations within the bounds. */
 async function downloadUNAVCOData(minLat: number, maxLat: number, minLng: number, maxLng: number) {
   const stations = parseUNAVCOData(await fetchText(velocityDataUrl), minLat, maxLat, minLng, maxLng);
-  // a server or network can answer with something other than the data, such as an HTML page
-  if (!stations.length) throw new Error(`${velocityDataUrl} has no GPS stations within the map's bounds.`);
+  if (!stations.length) throw new Error(`${velocityDataUrl} has no GPS stations in the region GeoCode uses.`);
   return stations;
 }
 
