@@ -2,6 +2,8 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
+> The row limit in Tasks 1 and 2 was later removed. See `2026-12-16-multirun-table-scrolling.md`.
+
 **Goal:** Turn LavaCoder's Data tab into a Multirun tab whose table lists up to five eruptions,
 created by a new "Create a multirun data table" block, with row selection.
 

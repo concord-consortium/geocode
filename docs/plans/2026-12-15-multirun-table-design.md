@@ -45,7 +45,7 @@ prototype (PR #464) touched all of these; they belong in separate changes.
 | Where row data lives | Rows are derived from `EruptionHistory`; the store only records where the table starts | A separate table model with a copied row per run, as in the prototype (duplicated state that must be kept in sync by run number); a table model holding a list of eruption ids (still needs cleanup when an unfinished eruption is removed) |
 | When a row appears | When its eruption starts; Total Area Covered updates as lava spreads | Only when the eruption completes (the table is empty while lava flows) |
 | Run number | The eruption id, so a run has the same number everywhere it is named. If the table is created after an eruption, its first row is not run 1 | The row's position in the table (always starts at 1, but can disagree with the eruption's id) |
-| Row limit | `kMaxMultirunRows = 5` in `lava-constants.ts`; applied where rows are derived | A limit on eruptions themselves (not wanted: later eruptions should still run) |
+| Rows | One for every eruption begun after the table was created; the body scrolls | A fixed limit on rows (tried first, at five) |
 | Row selection | Included: clicking a completed row calls the existing `setSelectedEruption` | Display-only table, with selection in a later change |
 | Highlighted row | The row of `foregroundEruption` | The row of `selectedEruptionId` only (the erupting or latest row would not be highlighted even though it is the red one on the map) |
 | Old flag table | Blocks stay registered and runnable; they leave the molasses toolbox; the table is no longer rendered | Remove blocks and model now (breaks saved student work that contains them); leave the blocks in the toolbox (students could add blocks with no visible effect) |
@@ -64,14 +64,12 @@ In `src/stores/lava-simulation-store.ts`:
   unsets it, and `reset()` calls that.
 - View `hasMultirunTable`.
 - View `multirunEruptions`: the entries of `orderedEruptions` whose id is at least
-  `multirunTableStartId`, cut to the first `kMaxMultirunRows`.
+  `multirunTableStartId`.
 - View `canSelect(eruption)`: true when the eruption is complete and no eruption is running
   (`currentEruption` is undefined). `setSelectedEruption` already applies this rule inline; it is
   changed to call `canSelect`, so the store and the table share one definition.
 - View `eruptionAcres(eruption)`: covered cells × cell area ÷ square meters per acre. The existing
   `acresCovered` view is rewritten to call it, so the conversion is in one place.
-
-In `src/simulations/lava-coder/lava-constants.ts`: `export const kMaxMultirunRows = 5;`
 
 Consequences of deriving the rows:
 
@@ -156,23 +154,33 @@ New `src/components/lava-coder/multirun-table.tsx` and `multirun-table.scss`. It
 - Selecting is one-way: clicking the selected row leaves it selected. `beginEruption` and `reset`
   already clear the selection.
 - The highlighted row is the row of `foregroundEruption`, so the highlighted row and the red
-  eruption on the map always match, during a run and after it. If the foreground eruption is past
-  the row limit, no row is highlighted.
+  eruption on the map always match, during a run and after it.
 - Conditional class names use `clsx`.
 
 ### Styling
 
 Starts from `data-table.scss`: the same border color, header background and row heights. The table
-margin is a named variable (`$multirun-table-margin`) used in both the margin and the width
-calculation. Five rows fit in the table's 35% share of the panel, so there is no scrolling body and
-no scroll-to-newest code. If `kMaxMultirunRows` grows past what fits, that is the point to add it.
+margin is a named variable (`$multirun-table-margin`).
+
+The number of rows is not limited, so the table body scrolls once the rows pass the table's 35%
+share of the panel:
+
+- The table sits in a scrolling element, `.multirun-table-scroller`, which carries the margin and is
+  no taller than the space available. It stays one `<table>`, so the header and body columns cannot
+  drift apart, as they would with separate header and body tables.
+- The header cells are `position: sticky`, so the header stays in place while the body scrolls.
+- The table uses `border-collapse: separate` with no spacing, and each cell draws its own borders:
+  bottom and right on every cell, left on the Run column, top on the header cells. Collapsed
+  borders do not move with a sticky header.
+- When the row count grows, the scrolling element moves to the bottom. Otherwise, from the first
+  row that does not fit, each new eruption's row and its climbing area would be out of sight.
 
 ## Tests
 
 - Jest, `src/stores/lava-simulation-store.test.ts`:
   - `newMultirunTable`, `clearMultirunTable` and `reset` set and clear the table.
   - Only eruptions begun after the table was created have rows.
-  - Rows stop at `kMaxMultirunRows` while eruptions continue to be added to the history.
+  - Every eruption begun after the table was created has a row.
   - An unfinished eruption that is replaced leaves no extra row.
   - `eruptionAcres` matches `acresCovered` for the foreground eruption.
   - `canSelect` is true only for a completed eruption while none is running.
@@ -182,6 +190,7 @@ no scroll-to-newest code. If `kMaxMultirunRows` grows past what fits, that is th
   - `selectable` and selected classes for complete, running and foreground eruptions.
   - Clicking a selectable row selects its eruption; clicking a row the store says cannot be
     selected does nothing.
+  - The scrolling element is scrolled to its bottom when the table is shown with rows.
 - Cypress: update `cypress/support/elements/RightPanel.js` and `DataTab.js` for the LavaCoder
   `data-test` names, add a "Show multirun?" getter to `ModelOptionPanel.js`, and update the block
   list in `cypress/e2e/branch/molasses.cy.js`. That spec is skipped because Cesium does not run in
@@ -194,9 +203,11 @@ Terrain map type:
 
 1. Choose LavaCoder in Model Options. The option reads "Show multirun?" and the tab reads
    "Multirun". Tephra and Seismic still read "Data".
-2. Run a program that creates a multirun table and then, in a repeat-7 loop, sets a lava thickness
-   and runs the lava simulation. Each row appears when its eruption starts and its area climbs
-   while lava flows. After seven eruptions there are exactly five rows.
+2. Run a program that creates a multirun table and then, in a repeat-12 loop, sets a lava thickness
+   and runs the lava simulation. Each row appears when its eruption starts, is scrolled into view,
+   and its area climbs while lava flows. After twelve eruptions there are twelve rows. Once they
+   pass the bottom of the panel, the table body scrolls under a header that stays in place, and the
+   map above does not move or resize.
 3. While the program runs, rows cannot be selected. Afterwards, clicking a row highlights it and
    turns that eruption red on the map.
 4. A second "Create a multirun data table" block reports the error above.
