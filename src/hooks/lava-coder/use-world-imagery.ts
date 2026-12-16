@@ -4,7 +4,6 @@ import {
   createWorldImageryAsync,
   ImageryLayer,
   ImageryProvider,
-  IonImageryProvider,
   IonWorldImageryStyle,
   OpenStreetMapImageryProvider,
   SingleTileImageryProvider,
@@ -53,12 +52,7 @@ const imageryProviders: Partial<Record<LavaMapType, Promise<ImageryProvider>>> =
 
 function getImageryProvider(type: LavaMapType): Promise<ImageryProvider> {
   if (!imageryProviders[type]) {
-    if (type === "develop") {
-      // Use lower-resolution imagery for development
-      const SENTINEL_2_IMAGERY_ASSET_ID = 3954;
-      imageryProviders[type] = IonImageryProvider.fromAssetId(SENTINEL_2_IMAGERY_ASSET_ID);
-    }
-    else if (type === "terrain") {
+    if (type === "terrain") {
       imageryProviders[type] = Promise.resolve(new UrlTemplateImageryProvider({
         url: kVividTileUrl,
         // Only request tiles where there is imagery; elsewhere the ocean layer shows through.

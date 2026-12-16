@@ -11,8 +11,6 @@ Cesium World Terrain from Ion, which counts toward Ion's data-streaming quota (G
 less restrictive limit. Beyond that:
 - **Terrain:** the default, and what users see. It uses Vivid tiles we host ourselves (see the README's
   Satellite imagery section), so it adds no Ion use.
-- **Develop:** lower-resolution Sentinel-2 imagery, also streamed from Ion, so it adds to the
-  data-streaming quota. Authors can choose it, but the map-type button skips it.
 - **Street:** OpenStreetMap.
 
 When testing LavaCoder, stay in Terrain. Don't switch to Terrain with Labels unless the change is about
