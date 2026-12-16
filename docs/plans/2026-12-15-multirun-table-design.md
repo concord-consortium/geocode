@@ -65,6 +65,9 @@ In `src/stores/lava-simulation-store.ts`:
 - View `hasMultirunTable`.
 - View `multirunEruptions`: the entries of `orderedEruptions` whose id is at least
   `multirunTableStartId`, cut to the first `kMaxMultirunRows`.
+- View `canSelect(eruption)`: true when the eruption is complete and no eruption is running
+  (`currentEruption` is undefined). `setSelectedEruption` already applies this rule inline; it is
+  changed to call `canSelect`, so the store and the table share one definition.
 - View `eruptionAcres(eruption)`: covered cells × cell area ÷ square meters per acre. The existing
   `acresCovered` view is rewritten to call it, so the conversion is in one place.
 
@@ -145,8 +148,7 @@ New `src/components/lava-coder/multirun-table.tsx` and `multirun-table.scss`. It
 
 ### Selection
 
-- A row is selectable when its eruption is complete and no eruption is running
-  (`currentEruption` is undefined). `setSelectedEruption` already enforces the same rule.
+- A row is selectable when `lavaSimulation.canSelect(eruption)` is true.
 - Selectable rows get a `selectable` class. There is no `not-selectable` class.
 - The Run cell holds a real `<button>` with `aria-pressed`, so a row can be reached and chosen from
   the keyboard. It is disabled when the row is not selectable. Clicking the row or the button calls
@@ -173,11 +175,13 @@ no scroll-to-newest code. If `kMaxMultirunRows` grows past what fits, that is th
   - Rows stop at `kMaxMultirunRows` while eruptions continue to be added to the history.
   - An unfinished eruption that is replaced leaves no extra row.
   - `eruptionAcres` matches `acresCovered` for the foreground eruption.
+  - `canSelect` is true only for a completed eruption while none is running.
 - Jest, new `src/components/lava-coder/multirun-table.test.tsx`:
   - The empty message shows without a table and is absent with one.
   - Headers, row count and value formatting.
   - `selectable` and selected classes for complete, running and foreground eruptions.
-  - Clicking a selectable row selects its eruption; clicking during an eruption does nothing.
+  - Clicking a selectable row selects its eruption; clicking a row the store says cannot be
+    selected does nothing.
 - Cypress: update `cypress/support/elements/RightPanel.js` and `DataTab.js` for the LavaCoder
   `data-test` names, add a "Show multirun?" getter to `ModelOptionPanel.js`, and update the block
   list in `cypress/e2e/branch/molasses.cy.js`. That spec is skipped because Cesium does not run in

@@ -114,6 +114,18 @@ both describe blocks can use it. Then add this block at the end of the outer des
       expect(sim.acresCovered).toBeCloseTo(sim.eruptionAcres(second));
     });
 
+    it("allows selecting a completed eruption only when none is in progress", () => {
+      expect(sim.canSelect(undefined)).toBe(false);
+
+      completeEruptions(1);
+      const first = sim.eruptionHistory.getEruption(1);
+      expect(sim.canSelect(first)).toBe(true);
+
+      sim.runSimulation("lava");
+      expect(sim.canSelect(first)).toBe(false);
+      expect(sim.canSelect(sim.currentEruption)).toBe(false);
+    });
+
     it("is removed by clearMultirunTable and by reset", () => {
       sim.newMultirunTable();
       expect(sim.hasMultirunTable).toBe(true);
@@ -132,7 +144,7 @@ both describe blocks can use it. Then add this block at the end of the outer des
 
 Run: `npx jest src/stores/lava-simulation-store.test.ts`
 Expected: FAIL. TypeScript errors that `kMaxMultirunRows`, `hasMultirunTable`, `multirunEruptions`,
-`newMultirunTable`, `clearMultirunTable` and `eruptionAcres` do not exist.
+`newMultirunTable`, `clearMultirunTable`, `eruptionAcres` and `canSelect` do not exist.
 
 **Step 3: Implement**
 
@@ -154,10 +166,13 @@ In `src/stores/lava-simulation-store.ts`:
    ```
 
 3. Move the `cellArea` getter from the second `.views` block into the first one (it only reads
-   `self.raster`), and add the two multirun getters there. The first block becomes:
+   `self.raster`), and add `canSelect` and the two multirun getters there. The first block becomes:
 
    ```ts
    .views((self) => ({
+     canSelect(eruption?: EruptionType) {
+       return !!eruption?.complete && !self.currentEruption;
+     },
      get cellArea() {
        return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
      },
@@ -209,7 +224,21 @@ In `src/stores/lava-simulation-store.ts`:
    },
    ```
 
-7. In `reset()`, add `self.clearMultirunTable();` after `self.clearDataTable();`.
+7. `setSelectedEruption` has its own copy of the rule `canSelect` now states. Replace the line
+
+   ```ts
+   if (self.currentEruption || !self.eruptionHistory.getEruption(id)?.complete) return;
+   ```
+
+   with
+
+   ```ts
+   if (!self.canSelect(self.eruptionHistory.getEruption(id))) return;
+   ```
+
+   The existing `foreground eruption` tests cover this action and must still pass unchanged.
+
+8. In `reset()`, add `self.clearMultirunTable();` after `self.clearDataTable();`.
 
 **Step 4: Run the tests to verify they pass**
 
@@ -355,8 +384,10 @@ interface MockEruption {
   totalVolume: number;
 }
 
+const canSelectCompleted = (eruption: MockEruption) => eruption.complete;
+
 const mockLavaSimulation = {
-  currentEruption: undefined as MockEruption | undefined,
+  canSelect: jest.fn(canSelectCompleted),
   eruptionAcres: (eruption: MockEruption) => eruption.coveredCells / 2,
   foregroundEruption: undefined as MockEruption | undefined,
   hasMultirunTable: false,
@@ -380,7 +411,7 @@ function bodyRows() {
 
 describe("MultirunTable", () => {
   beforeEach(() => {
-    mockLavaSimulation.currentEruption = undefined;
+    mockLavaSimulation.canSelect.mockImplementation(canSelectCompleted);
     mockLavaSimulation.foregroundEruption = undefined;
     mockLavaSimulation.hasMultirunTable = false;
     mockLavaSimulation.multirunEruptions = [];
@@ -448,11 +479,10 @@ describe("MultirunTable", () => {
     expect(mockLavaSimulation.setSelectedEruption).toHaveBeenCalledTimes(2);
   });
 
-  it("allows no selection while an eruption is in progress", () => {
-    const eruptions = [eruption(1), eruption(2, { complete: false })];
+  it("allows no selection of eruptions the store says cannot be selected", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = eruptions;
-    mockLavaSimulation.currentEruption = eruptions[1];
+    mockLavaSimulation.multirunEruptions = [eruption(1), eruption(2, { complete: false })];
+    mockLavaSimulation.canSelect.mockReturnValue(false);
     render(<MultirunTable />);
 
     bodyRows().forEach(row => {
@@ -487,7 +517,7 @@ interface IMultirunTableRowProps {
   runNumber: number;
 }
 const MultirunTableRow = observer(function MultirunTableRow_({ eruption, runNumber }: IMultirunTableRowProps) {
-  const selectable = eruption.complete && !lavaSimulation.currentEruption;
+  const selectable = lavaSimulation.canSelect(eruption);
   const foreground = eruption === lavaSimulation.foregroundEruption;
   const select = () => {
     if (selectable) lavaSimulation.setSelectedEruption(eruption.id);
