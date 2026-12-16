@@ -401,7 +401,7 @@ jest.mock("../../stores/lava-simulation-store", () => ({
   get lavaSimulation() { return mockLavaSimulation; }
 }));
 
-function eruption(id: number, overrides: Partial<MockEruption> = {}): MockEruption {
+function makeEruption(id: number, overrides: Partial<MockEruption> = {}): MockEruption {
   return { complete: true, coveredCells: 2469, id, residual: 5, totalVolume: 200000000, ...overrides };
 }
 
@@ -439,7 +439,7 @@ describe("MultirunTable", () => {
 
   it("shows one formatted row per eruption, numbered by eruption id", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [eruption(3), eruption(4, { residual: 10, coveredCells: 3 })];
+    mockLavaSimulation.multirunEruptions = [makeEruption(3), makeEruption(4, { residual: 10, coveredCells: 3 })];
     render(<MultirunTable />);
 
     const rows = bodyRows();
@@ -451,7 +451,7 @@ describe("MultirunTable", () => {
   });
 
   it("highlights the foreground eruption's row", () => {
-    const eruptions = [eruption(1), eruption(2)];
+    const eruptions = [makeEruption(1), makeEruption(2)];
     mockLavaSimulation.hasMultirunTable = true;
     mockLavaSimulation.multirunEruptions = eruptions;
     mockLavaSimulation.foregroundEruption = eruptions[1];
@@ -466,7 +466,7 @@ describe("MultirunTable", () => {
 
   it("selects a completed eruption when its row or its button is clicked", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [eruption(1), eruption(2)];
+    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2)];
     render(<MultirunTable />);
 
     const [first, second] = bodyRows();
@@ -481,7 +481,7 @@ describe("MultirunTable", () => {
 
   it("allows no selection of eruptions the store says cannot be selected", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [eruption(1), eruption(2, { complete: false })];
+    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2, { complete: false })];
     mockLavaSimulation.canSelect.mockReturnValue(false);
     render(<MultirunTable />);
 

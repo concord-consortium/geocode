@@ -1,0 +1,73 @@
+@use "./lava-vars.scss" as vars;
+
+$multirun-table-border: 1px solid #3baa1d;
+$multirun-table-margin: 5px;
+
+.multirun-table-container {
+  height: 100%;
+  width: 100%;
+}
+
+.multirun-empty {
+  color: vars.$control-label;
+  margin: $multirun-table-margin;
+  padding: 12px;
+  text-align: center;
+}
+
+.multirun-table {
+  background-color: white;
+  border-collapse: collapse;
+  border-left: $multirun-table-border;
+  border-top: $multirun-table-border;
+  box-sizing: border-box;
+  margin: $multirun-table-margin;
+  table-layout: fixed;
+  width: calc(100% - 2 * #{$multirun-table-margin});
+
+  th, td {
+    border-bottom: $multirun-table-border;
+    border-right: $multirun-table-border;
+    text-align: center;
+  }
+
+  th {
+    background-color: #f0f0f0;
+    height: 47px;
+
+    &.run {
+      width: 16%;
+    }
+    &.thickness, &.volume, &.area {
+      width: 28%;
+    }
+  }
+
+  td {
+    height: 36px;
+  }
+
+  .multirun-row {
+    &.selectable {
+      cursor: pointer;
+
+      &:hover {
+        background-color: vars.$green-1-select;
+      }
+    }
+
+    &.foreground {
+      background-color: vars.$green-2-hover;
+    }
+  }
+
+  .run-button {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: inherit;
+    font: inherit;
+    height: 100%;
+    width: 100%;
+  }
+}
