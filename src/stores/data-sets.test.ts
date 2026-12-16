@@ -1,5 +1,6 @@
 import { autorun } from "mobx";
-import { POSITION_DATA_TIMEOUT_MS, WIND_DATA, type Datasets as DatasetsType } from "./data-sets";
+import { DOWNLOAD_TIMEOUT_MS } from "../utilities/data-loader";
+import { WIND_DATA, type Datasets as DatasetsType } from "./data-sets";
 
 jest.mock("../assets/data/seismic/position-time-data", () => ({
   positionDataUrls: { HARV: "harv.csv", P513: "p513.csv" },
@@ -14,7 +15,7 @@ const csv = [
   ""
 ].join("\n");
 
-const okResponse = () => ({ ok: true, status: 200, text: () => Promise.resolve(csv) });
+const okResponse = (body = csv) => ({ ok: true, status: 200, text: () => Promise.resolve(body) });
 const failedResponse = () => ({ ok: false, status: 404, text: () => Promise.resolve("") });
 
 describe("GPS position data", () => {
@@ -85,7 +86,7 @@ describe("GPS position data", () => {
     ["no row with a valid date", "Date,North (mm),East (mm)\nnot-a-date,1,2\n"],
     ["no row with both positions", "Date,North (mm),East (mm)\n2010-01-01,1,\n"],
   ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200, text: () => Promise.resolve(body) }));
+    fetchMock.mockImplementationOnce(() => Promise.resolve(okResponse(body)));
     await expect(Datasets.loadGPSPositionTimeData("HARV")).rejects.toThrow("is not GPS position data");
     expect(Datasets.getGPSLoadState("HARV")).toBe("failed");
     expect(Datasets.getGPSPositionTimeData("HARV").data).toBeUndefined();
@@ -101,7 +102,7 @@ describe("GPS position data", () => {
       fetchMock.mockImplementationOnce((_url: string, { signal }: { signal: AbortSignal }) =>
         new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(new Error("aborted")))));
       const request = Datasets.loadGPSPositionTimeData("HARV");
-      jest.advanceTimersByTime(POSITION_DATA_TIMEOUT_MS - 1);
+      jest.advanceTimersByTime(DOWNLOAD_TIMEOUT_MS - 1);
       expect(Datasets.getGPSLoadState("HARV")).toBe("loading");
 
       jest.advanceTimersByTime(1);
@@ -118,15 +119,13 @@ describe("GPS position data", () => {
   });
 
   it("drops a truncated last row", async () => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
-                                                             text: () => Promise.resolve(`${csv}20`) }));
+    fetchMock.mockImplementationOnce(() => Promise.resolve(okResponse(`${csv}20`)));
     await Datasets.loadGPSPositionTimeData("HARV");
     expect(Datasets.getGPSPositionTimeData("HARV").data).toHaveLength(3);
   });
 
   it("drops a row that is missing a position", async () => {
-    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: true, status: 200,
-                                                             text: () => Promise.resolve(`${csv}2010-01-04,4.00,\n`) }));
+    fetchMock.mockImplementationOnce(() => Promise.resolve(okResponse(`${csv}2010-01-04,4.00,\n`)));
     await Datasets.loadGPSPositionTimeData("HARV");
     expect(Datasets.getGPSPositionTimeData("HARV").data).toHaveLength(3);
   });
@@ -154,11 +153,56 @@ describe("GPS position data", () => {
 });
 
 describe("wind data", () => {
-  it("converts every value to a number", async () => {
-    const { Datasets } = await import("./data-sets");
-    expect(Datasets.getAllData(WIND_DATA)).toEqual([
-      { id: 1, speed: 13.7, direction: 255.1 },
-      { id: 2, speed: 14, direction: 260.5 }
+  const windCsv = [
+    "id,year,month,day,hour,elevation,speed,direction",
+    "1,2008,1,1,0,1504,13.7,255.1",
+    "2,2008,1,1,6,1530,14.0,260.5",
+    ""
+  ].join("\n");
+
+  let Datasets: typeof DatasetsType;
+  let fetchMock: jest.Mock;
+
+  beforeEach(async () => {
+    // each test starts with nothing downloaded
+    jest.resetModules();
+    Datasets = (await import("./data-sets")).Datasets;
+    fetchMock = jest.fn(() => Promise.resolve(okResponse(windCsv)));
+    (globalThis as any).fetch = fetchMock;
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    delete (globalThis as any).fetch;
+    jest.restoreAllMocks();
+  });
+
+  it("isn't downloaded until it's needed, and converts every value to a number", async () => {
+    expect(fetchMock).not.toHaveBeenCalled();
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toEqual([
+      { id: 1, year: 2008, month: 1, day: 1, hour: 0, elevation: 1504, speed: 13.7, direction: 255.1 },
+      { id: 2, year: 2008, month: 1, day: 1, hour: 6, elevation: 1530, speed: 14, direction: 260.5 }
     ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["no direction", "3,2008,1,1,12,1504,13.3"],
+    ["no speed", "3,2008,1,1,12,1504,,268.3"],
+  ])("drops a row with %s, such as a truncated last row", async (_description, row) => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(okResponse(`${windCsv}${row}`)));
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toHaveLength(2);
+  });
+
+  it.each([
+    ["an empty file", ""],
+    ["an HTML page", "<!DOCTYPE html>\n<html><body>Sign in to the network</body></html>\n"],
+    ["no row with a speed and direction", "id,year,month,day,hour,elevation,speed,direction\n1,2008,1,1,0,1504,,\n"],
+    ["a file without the wind data's columns", "id,speed,direction\n1,13.7,255.1\n"],
+  ])("reports %s as a failed download, so it can be tried again", async (_description, body) => {
+    fetchMock.mockImplementationOnce(() => Promise.resolve(okResponse(body)));
+    await expect(Datasets.loadAllData(WIND_DATA)).rejects.toThrow("is not wind data");
+
+    await expect(Datasets.loadAllData(WIND_DATA)).resolves.toHaveLength(2);
   });
 });

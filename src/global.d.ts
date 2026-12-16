@@ -1,3 +1,8 @@
+// see the .asset.svg rule in webpack.config.js; declared before "*.svg", so TypeScript uses it for these files
+declare module "*.asset.svg" {
+  const url: string;
+  export default url;
+}
 declare module "*.svg" {
   const content: any;
   export default content;
@@ -9,13 +14,13 @@ declare module "*.csv" {
   const url: string;
   export default url;
 }
-declare module "*.csv?raw" {
-  const text: string;
-  export default text;
-}
 declare module "*.kml";
 declare module "*.png";
-declare module "*.vel";
+// see the .vel rule in webpack.config.js
+declare module "*.vel" {
+  const url: string;
+  export default url;
+}
 declare module "*.xml";
 
 declare module "js-interpreter";

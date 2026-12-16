@@ -120,22 +120,19 @@ module.exports = (env, argv) => {
         },
         {
           test: /\.csv$/,
-          oneOf: [
-            {
-              resourceQuery: /^\?raw$/,
-              type: 'asset/source'  // Exports the file's text
-            },
-            {
-              type: 'asset/resource', // Emits a separate file and exports the URL
-              generator: {
-                filename: 'assets/data/[name].[contenthash:8][ext]'
-              }
-            }
-          ]
+          type: 'asset/resource', // Emits a separate file and exports the URL
+          generator: {
+            filename: 'assets/data/[name].[contenthash:8][ext]'
+          }
         },
         {
-          test: /\.(txt|vel)$/i,
-          type: 'asset/source'  // Exports the raw source code of the file
+          test: /\.vel$/i,
+          type: 'asset/resource', // Emits a separate file and exports the URL
+          generator: {
+            // The deploy serves an unknown extension like .vel as binary data, which CloudFront doesn't compress.
+            // As .txt it's served as text, which CloudFront compresses.
+            filename: 'assets/data/[name].[contenthash:8].txt'
+          }
         },
         {
           test: /\.(asc|kml|kmz|xml)$/i,

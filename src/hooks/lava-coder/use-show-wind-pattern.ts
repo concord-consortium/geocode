@@ -2,9 +2,8 @@ import { Cartesian3, Rectangle } from "@cesium/core";
 import { CesiumWidget, Entity, ImageMaterialProperty } from "@cesium/engine";
 import { reaction } from "mobx";
 import { useEffect, useRef } from "react";
-import { tradeWindsSvg } from "../../assets/lava-coder/wind-patterns/trade-winds-svg";
-import { konaWindsSvg } from "../../assets/lava-coder/wind-patterns/kona-winds-svg";
 import { lavaSimulation } from "../../stores/lava-simulation-store";
+import { getWindPatternImage } from "../../utilities/wind-pattern-images";
 
 const heightMeters = 14000;
 
@@ -18,13 +17,17 @@ const midLon = (minLon + maxLon) / 2;
 export function useShowWindPattern(viewer: CesiumWidget | null) {
   const windPatternVisualizationRef = useRef<Entity | undefined>(undefined);
   useEffect(() => {
-    return reaction(() => lavaSimulation.showWindPattern, (show) => {
+    // The image to show: the current pattern's, once a program has shown the pattern and its image has downloaded.
+    // Following the current pattern means that setting another pattern replaces the one on the map.
+    const imageToShow = () => {
+      const { showWindPattern, windPattern } = lavaSimulation;
+      return showWindPattern && windPattern ? getWindPatternImage(windPattern) : undefined;
+    };
+    return reaction(imageToShow, (svgUrl) => {
       if (windPatternVisualizationRef.current) viewer?.entities.remove(windPatternVisualizationRef.current);
+      windPatternVisualizationRef.current = undefined;
 
-      if (show) {
-        const svg = lavaSimulation.windPattern === "trade" ? tradeWindsSvg : konaWindsSvg;
-        const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-
+      if (svgUrl) {
         windPatternVisualizationRef.current = viewer?.entities.add({
           position: Cartesian3.fromDegrees(midLon, midLat, heightMeters),
           rectangle: {

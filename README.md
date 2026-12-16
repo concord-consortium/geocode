@@ -143,6 +143,23 @@ return value must be wrapped in a `{ data: any }` object:
     });
 ```
 
+A function that has to wait, for example for a download, is registered with `addAsyncFunc`. The program waits
+until the function calls `done`, which takes the return value, wrapped the same way. If the program has been reset
+or replaced in the meantime, `isCurrent()` returns false and the function should do nothing. To stop the program
+with a message, call `blocklyController.throwError`, without calling `done`:
+
+```
+    addAsyncFunc("getAllGPSStations", (_params, done, isCurrent) => {
+      loadGPSStations().then(
+        () => {
+          if (isCurrent()) done({ data: seismicSimulation.allGPSStations });
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The GPS station data");
+        });
+    });
+```
+
 ##### Adding the block to a toolbox
 For a new block to be available in the list of blocks that a user can add from the Blocks panel, it must be added to one or both of the toolboxes located in `src/assets/blockly-authoring/toolbox/first-toolbox.xml` and `src/assets/blockly-authoring/toolbox/full-toolbox.xml`. Modify one or both of these XML files to include your new block. Create a new XML `block` element nested inside the proper `category` element. Be sure to set the `type` to the unique camelCase key that was created for your block (e.g., `myExampleBlock`). For example, the add volcano block is added to the volcano category by inserting `<block type="addVolcano"></block>` inside of the volcano category element. If your block requires default fields, then add the appropriate `field` elements inside of the `block` element.
 

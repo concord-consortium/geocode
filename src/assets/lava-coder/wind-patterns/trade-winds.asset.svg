@@ -1,4 +1,4 @@
-export const tradeWindsSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" width="3000px" height="3000px" viewBox="0 0 1000 1000">
   <defs>
     <style>
@@ -2746,4 +2746,4 @@ export const tradeWindsSvg = `<?xml version="1.0" encoding="UTF-8"?>
       </g>
     </g>
   </g>
-</svg>`;
+</svg>

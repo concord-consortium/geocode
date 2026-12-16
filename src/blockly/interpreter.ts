@@ -2,14 +2,17 @@ import Interpreter from "js-interpreter";
 import { StationData } from "../deformation";
 import { IBlocklyWorkspace } from "../interfaces";
 import { maxFlags } from "../simulations/lava-coder/lava-constants";
-import { Datasets, Dataset, Filter, ProtoTimeRange, TimeRange } from "../stores/data-sets";
+import { Datasets, Dataset, Filter, ProtoTimeRange, TimeRange, WIND_DATA } from "../stores/data-sets";
 import { lavaSimulation } from "../stores/lava-simulation-store";
 import { ColorMethod } from "../stores/seismic-simulation-store";
 import { IStore } from "../stores/stores";
 import { ITephraModelParams } from "../stores/tephra-simulation-store";
 import { uiStore } from "../stores/ui-store";
 import { SHOW_WIND_PATTERN } from "../strings/blockly-blocks/lava/simulate-lava";
+import { SHOW_GPS_STATIONS } from "../strings/blockly-blocks/seismic/seismic-gps-stations";
 import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
+import { loadGPSStations } from "../utilities/unavco-data";
+import { loadWindPatternImage } from "../utilities/wind-pattern-images";
 import { BlocklyController } from "./blockly-controller";
 
 // the async function calls the program is waiting on, and what to call when they've all finished
@@ -56,17 +59,20 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     // The program waits until `done` is called. js-interpreter calls the function first and pauses only
     // afterwards, so `done` must not be called synchronously: if it were, the program would never resume.
+    // Calling it from a promise's `then` is safe, since `then` always calls back asynchronously.
     // `isCurrent` reports whether this program is still the one loaded (see currentInterpreter); a function
     // should not call `done` once it isn't.
     const addAsyncFunc = (name: string,
-                          func: (args: any, done: () => void, isCurrent: () => boolean) => void) => {
+                          func: (args: any, done: (result?: any) => void, isCurrent: () => boolean) => void) => {
       const unwrappingFunction = (...args: any) => {
         const callback = args.pop();
         const params = firstParam(args);
         asyncCalls.pending++;
-        const done = () => {
+        // `result` becomes the call's value in the program, like the value a function added with addFunc returns,
+        // so data must be wrapped in `{ data: ret }` the same way
+        const done = (result?: any) => {
           asyncCalls.pending--;
-          callback();
+          callback(result);
           if (asyncCalls.pending === 0) {
             asyncCalls.onReady.splice(0).forEach(onReady => onReady());
           }
@@ -74,6 +80,12 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         func(params, done, () => interpreter === currentInterpreter);
       };
       addVar(name, interpreter.createAsyncFunction(unwrappingFunction));
+    };
+
+    // stops the program, so it isn't resumed
+    const throwDownloadError = (what: string) => {
+      blocklyController.throwError(`${what} could not be downloaded.\n` +
+                                   "Check your internet connection, or reload the page, and run the program again.");
     };
 
     /** ==== Molasses simulation functions ==== */
@@ -113,12 +125,22 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     addFunc("setWindPattern", (pattern: WindPattern) => {
       lavaSimulation.setWindPattern(pattern);
     });
-    addFunc("showWindPattern", () => {
-      if (lavaSimulation.windPattern == null) {
+    // The pattern's image is downloaded the first time a program shows it.
+    addAsyncFunc("showWindPattern", (_params, done, isCurrent) => {
+      const { windPattern } = lavaSimulation;
+      if (windPattern == null) {
         blocklyController.throwError(`You must set the wind pattern before the "${SHOW_WIND_PATTERN}" block.`);
         return;
       }
-      lavaSimulation.setShowWindPattern(true);
+      loadWindPatternImage(windPattern).then(
+        () => {
+          if (!isCurrent()) return;
+          lavaSimulation.setShowWindPattern(true);
+          done();
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The wind pattern image");
+        });
     });
 
     addFunc("checkDefaultParameters", () => {
@@ -401,11 +423,14 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     /** ==== Data and graphing ==== */
 
-    addFunc("getAllWindData", () => {
-      // all data returned by functions must be wrapped in `{ data: ret }`
-      return {
-        data: Datasets.getAllData("Wind Data")
-      };
+    addAsyncFunc("getAllWindData", (_params, done, isCurrent) => {
+      Datasets.loadAllData(WIND_DATA).then(
+        dataset => {
+          if (isCurrent()) done({ data: dataset });
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The wind data");
+        });
     });
 
     addFunc("sampleDataset", (params: {dataset: Dataset, sampleSize: number}) => {
@@ -517,14 +542,33 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
 
     /** ==== Seismic methods ==== */
 
-    addFunc("getAllGPSStations", () => {
-      return {
-        data: seismicSimulation.allGPSStations
-      };
+    // The stations are downloaded the first time a program uses them.
+    addAsyncFunc("getAllGPSStations", (_params, done, isCurrent) => {
+      loadGPSStations().then(
+        () => {
+          if (isCurrent()) done({ data: seismicSimulation.allGPSStations });
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The GPS station data");
+        });
     });
 
-    addFunc("showGPSStations", (stations: StationData[]) => {
-      seismicSimulation.showGPSStations(stations);
+    // A program can name a station by its id, so this needs the stations too.
+    addAsyncFunc("showGPSStations", (stations: StationData[] | string | undefined, done, isCurrent) => {
+      // the block's input is empty, or holds something other than stations
+      if (typeof stations !== "string" && !Array.isArray(stations)) {
+        blocklyController.throwError(`You must connect GPS stations to the "${SHOW_GPS_STATIONS}" block.`);
+        return;
+      }
+      loadGPSStations().then(
+        () => {
+          if (!isCurrent()) return;
+          seismicSimulation.showGPSStations(stations);
+          done();
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The GPS station data");
+        });
     });
 
     addFunc("showGPSStationVelocities", (show: boolean) => {
@@ -555,7 +599,6 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
         to: toDate,
         duration: timeRange.duration ? timeRange.duration : undefined,
       };
-      // `then` always calls back asynchronously, even when the data is already loaded, as addAsyncFunc requires
       Datasets.loadGPSPositionTimeData(station).then(
         () => {
           if (!isCurrent()) return;
@@ -574,10 +617,7 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
           done();
         },
         () => {
-          if (!isCurrent()) return;
-          // throwError resets the program, so it isn't resumed
-          blocklyController.throwError(`The GPS data for station ${station} could not be downloaded.\n` +
-                                       "Check your internet connection, or reload the page, and run the program again.");
+          if (isCurrent()) throwDownloadError(`The GPS data for station ${station}`);
         });
     });
 

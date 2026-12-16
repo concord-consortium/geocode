@@ -1,16 +1,9 @@
 import { Instance, types } from "mobx-state-tree";
-import { parseOfflineUNAVCOData } from "../utilities/unavco-data";
+import { getGPSStations } from "../utilities/unavco-data";
 import deformationCalc, { StationData, DeformationOutput } from "../deformation";
 import Delaunator from "delaunator";
 import { SeismicSimulationAuthorSettings, SeismicSimulationAuthorSettingsProps } from "./stores";
 import { deg2rad } from "../utilities/coordinateSpaceConversion";
-
-const minLat = 32;
-const maxLat = 42;
-const minLng = -127;
-const maxLng = -115;
-
-const stationData = parseOfflineUNAVCOData(minLat, maxLat, minLng, maxLng);
 
 // Percentage within the drawn square from left-to-right for x and from top-to-bottom for y
 // so [0.1,0.9] is close to the left edge, close to the top.
@@ -408,14 +401,14 @@ export const SeismicSimulationStore = types
   }))
   .views((self) => ({
     get allGPSStations() {
-      return stationData;
+      return getGPSStations();
     },
     get visibleGPSStations() {
-      return stationData.filter(stat => self.visibleGPSStationIds.includes(stat.id));
+      return getGPSStations().filter(stat => self.visibleGPSStationIds.includes(stat.id));
     },
     get selectedGPSStation() {
       if (!self.selectedGPSStationId) return;
-      return stationData.find(stat => stat.id === self.selectedGPSStationId!);
+      return getGPSStations().find(stat => stat.id === self.selectedGPSStationId!);
     },
     get deformationSites() {
       return [deformationSite1, deformationSite2, deformationSite3];
