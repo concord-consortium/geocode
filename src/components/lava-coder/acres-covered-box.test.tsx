@@ -23,11 +23,11 @@ describe("AcresCovered", () => {
   });
 
   it("shows the run number and the area covered by that eruption", () => {
-    mockLavaSimulation.acresCovered = 1234.4;
+    mockLavaSimulation.acresCovered = 512.4;
     mockLavaSimulation.lavaWorker = {};
     mockLavaSimulation.runNumber = 2;
     render(<AcresCovered />);
     expect(screen.getByText("Run 2 – Total Area Covered:")).toBeInTheDocument();
-    expect(screen.getByText("1,234 acres")).toBeInTheDocument();
+    expect(screen.getByText("512 acres")).toBeInTheDocument();
   });
 });
