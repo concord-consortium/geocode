@@ -11,6 +11,7 @@ import { uiStore } from "../stores/ui-store";
 import { SHOW_WIND_PATTERN } from "../strings/blockly-blocks/lava/simulate-lava";
 import { FlagLocation, WindPattern } from "../types/lava-coder/lava-coder-types";
 import { loadGPSStations } from "../utilities/unavco-data";
+import { loadWindPatternImage } from "../utilities/wind-pattern-images";
 import { BlocklyController } from "./blockly-controller";
 
 // the async function calls the program is waiting on, and what to call when they've all finished
@@ -121,12 +122,22 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
     addFunc("setWindPattern", (pattern: WindPattern) => {
       lavaSimulation.setWindPattern(pattern);
     });
-    addFunc("showWindPattern", () => {
-      if (lavaSimulation.windPattern == null) {
+    // The pattern's image is downloaded the first time a program shows it.
+    addAsyncFunc("showWindPattern", (_params, done, isCurrent) => {
+      const { windPattern } = lavaSimulation;
+      if (windPattern == null) {
         blocklyController.throwError(`You must set the wind pattern before the "${SHOW_WIND_PATTERN}" block.`);
         return;
       }
-      lavaSimulation.setShowWindPattern(true);
+      loadWindPatternImage(windPattern).then(
+        () => {
+          if (!isCurrent()) return;
+          lavaSimulation.setShowWindPattern(true);
+          done();
+        },
+        () => {
+          if (isCurrent()) throwDownloadError("The wind pattern image");
+        });
     });
 
     addFunc("checkDefaultParameters", () => {

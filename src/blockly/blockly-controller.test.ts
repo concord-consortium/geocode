@@ -2,10 +2,12 @@ import { Datasets } from "../stores/data-sets";
 import { lavaSimulation } from "../stores/lava-simulation-store";
 import { IStore } from "../stores/stores";
 import * as unavcoData from "../utilities/unavco-data";
+import * as windPatternImages from "../utilities/wind-pattern-images";
 import { BlocklyController } from "./blockly-controller";
 
 jest.mock("../stores/lava-simulation-store", () => ({
-  lavaSimulation: { raster: {}, runSimulation: jest.fn(), setWindPattern: jest.fn() }
+  lavaSimulation: { raster: {}, runSimulation: jest.fn(), setShowWindPattern: jest.fn(), setWindPattern: jest.fn(),
+                    windPattern: null }
 }));
 
 const makeStores = () => ({
@@ -265,5 +267,71 @@ describe("BlocklyController.step with the GPS stations blocks", () => {
     await settle();
     expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("The GPS station data could not be downloaded."));
     expect(stores.seismicSimulation.showGPSStations).not.toHaveBeenCalled();
+  });
+});
+
+describe("BlocklyController.step with the Show wind pattern block", () => {
+  // code like Blockly generates for a Show wind pattern block followed by another block
+  const code = `
+    startStep("pattern");
+    showWindPattern();
+    endStep();
+    startStep("next");
+    endStep();
+  `;
+  const mockLavaSimulation = lavaSimulation as unknown as { windPattern: string | null, setShowWindPattern: jest.Mock };
+
+  let controller: BlocklyController;
+  let workspace: { highlightBlock: jest.Mock, getBlocksByType: () => [] };
+
+  // lets promise callbacks run
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  beforeEach(() => {
+    mockLavaSimulation.windPattern = "kona";
+    mockLavaSimulation.setShowWindPattern.mockReset();
+    controller = new BlocklyController(makeStores() as unknown as IStore);
+    workspace = { highlightBlock: jest.fn(), getBlocksByType: () => [] };
+    controller.setCode(code, workspace);
+  });
+
+  afterEach(() => {
+    mockLavaSimulation.windPattern = null;
+    jest.restoreAllMocks();
+  });
+
+  it("shows the pattern once its image is downloaded", async () => {
+    let finishDownload: (() => void) | undefined;
+    const loadImage = jest.spyOn(windPatternImages, "loadWindPatternImage")
+      .mockImplementation(() => new Promise(resolve => { finishDownload = () => resolve("data:image/svg+xml,"); }));
+    controller.step();
+    expect(loadImage).toHaveBeenCalledWith("kona");
+    expect(mockLavaSimulation.setShowWindPattern).not.toHaveBeenCalled();
+
+    finishDownload?.();
+    await settle();
+    expect(mockLavaSimulation.setShowWindPattern).toHaveBeenCalledWith(true);
+
+    controller.step();
+    expect(workspace.highlightBlock).toHaveBeenLastCalledWith("next");
+  });
+
+  it("stops the program with a message when the download fails", async () => {
+    // throwError shows its message with alert
+    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+    jest.spyOn(windPatternImages, "loadWindPatternImage").mockRejectedValue(new Error("no network"));
+    controller.step();
+    await settle();
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("The wind pattern image could not be downloaded."));
+    expect(mockLavaSimulation.setShowWindPattern).not.toHaveBeenCalled();
+  });
+
+  it("still asks for a wind pattern to be set first", () => {
+    mockLavaSimulation.windPattern = null;
+    const alertMock = jest.spyOn(window, "alert").mockImplementation(() => undefined);
+    const loadImage = jest.spyOn(windPatternImages, "loadWindPatternImage");
+    controller.step();
+    expect(alertMock).toHaveBeenCalledWith(expect.stringContaining("You must set the wind pattern"));
+    expect(loadImage).not.toHaveBeenCalled();
   });
 });

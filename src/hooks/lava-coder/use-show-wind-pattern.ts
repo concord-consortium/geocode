@@ -2,9 +2,8 @@ import { Cartesian3, Rectangle } from "@cesium/core";
 import { CesiumWidget, Entity, ImageMaterialProperty } from "@cesium/engine";
 import { reaction } from "mobx";
 import { useEffect, useRef } from "react";
-import { tradeWindsSvg } from "../../assets/lava-coder/wind-patterns/trade-winds-svg";
-import { konaWindsSvg } from "../../assets/lava-coder/wind-patterns/kona-winds-svg";
 import { lavaSimulation } from "../../stores/lava-simulation-store";
+import { getWindPatternImage } from "../../utilities/wind-pattern-images";
 
 const heightMeters = 14000;
 
@@ -21,9 +20,9 @@ export function useShowWindPattern(viewer: CesiumWidget | null) {
     return reaction(() => lavaSimulation.showWindPattern, (show) => {
       if (windPatternVisualizationRef.current) viewer?.entities.remove(windPatternVisualizationRef.current);
 
-      if (show) {
-        const svg = lavaSimulation.windPattern === "trade" ? tradeWindsSvg : konaWindsSvg;
-        const svgUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+      // the program downloads the image before it shows the pattern
+      const svgUrl = lavaSimulation.windPattern && getWindPatternImage(lavaSimulation.windPattern);
+      if (show && svgUrl) {
 
         windPatternVisualizationRef.current = viewer?.entities.add({
           position: Cartesian3.fromDegrees(midLon, midLat, heightMeters),
