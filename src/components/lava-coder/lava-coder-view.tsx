@@ -1,3 +1,4 @@
+import { clsx } from "clsx";
 import { reaction } from "mobx";
 import { observer } from "mobx-react";
 import { useCallback, useEffect, useState } from "react";
@@ -54,7 +55,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     street: "Street"
   };
   const [isLatLongMode, setIsLatLongMode] = useState(false);
-  const [cursor, setCursor] = useState("auto");
+  const [cursor, setCursor] = useState<string | undefined>();
 
   const { terrainProvider } = useTerrainProvider();
 
@@ -113,7 +114,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   }, [isRulerMode, showRulerButton, toggleRulerMode]);
 
   const handleMouseMove: CartographicEventCallback = useCallback(({ latitude, longitude, elevation, position }) => {
-    let _cursor = "auto";
+    let _cursor: string | undefined;
     if (isLatLongMode && !uiStore.hasLatLongPoint) _cursor = "crosshair";
     if (isRulerMode) {
       _cursor = getRulerModeCursor(position);
@@ -136,7 +137,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
                 "in hazard zone:", isInHazardZone);
     if (isLatLongMode && !uiStore.hasLatLongPoint) {
       uiStore.setLatLongPoint(latitude, longitude, elevation);
-      setCursor("auto");
+      setCursor(undefined);
     }
     if (isRulerMode) {
       handleRulerModeClick({ latitude, longitude, elevation, position });
@@ -173,7 +174,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
   return (
-    <div className="lava-coder-view" style={containerStyle}>
+    <div className={clsx("lava-coder-view", cameraMode)} style={containerStyle}>
       <div ref={elt => setLavaCoderElt(elt)} className="lava-coder-simulation" />
       <ProgressBar />
       <div className="lava-overlay-controls-left">

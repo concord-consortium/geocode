@@ -87,7 +87,7 @@ export function useRulerMode({
       }
       hoverPoint.current = null;
     }
-    return "auto";
+    return undefined;
   }, [isRulerMode, viewer]);
 
   // second point follows cursor if second point not set
