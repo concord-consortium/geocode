@@ -2,7 +2,7 @@
 
 ## Current position and velocity data
 
-The velocity file, which includes the location for every GPS station, can be found at `data/seismic/cwu.final_nam14.vel`.
+The velocity file, which includes the location for every GPS station, can be found at `src/assets/data/seismic/cwu.final_nam14.vel`. It is a separate asset that the app downloads the first time a program uses the GPS stations. The build gives it a `.txt` extension, so that it is served as text, which CloudFront compresses.
 
 This data is from `ftp://data-out.unavco.org/pub/products/velocity/cwu.final_nam14.vel`, and fetched and cleaned using the `fetch-velocity-data.js` script. Note that this server [has been deprecated](https://www.unavco.org/data/gps-gnss/file-server/file-server-transition-notice.html) and so this section will need to be updated to accommodate more recent data. The `Position over time data` section has already been updated to use the new server.
 
@@ -37,11 +37,13 @@ cleaned to remove all the additional rows for any given station.
 
 ## Position over time data
 
-The position files, which includes the east and west delta position by date for a set of 25 GPS Stations, can be found at data/seismic/position.[station-id].cwu.nam14.csv.
+The position files, which include the north and east delta position by date for 45 GPS stations, can be found at src/assets/data/seismic/position.[station-id].cwu.nam14.csv.
 
 We get the data from https://data.earthscope.org/archive/gnss/products/position/[station-id]/[station-id].cwu.nam14.csv.
 
-This is fetched and cleaned using the `fetch-position-data.js` script.
+This is fetched and cleaned using the `fetch-position-data.js` script, which also regenerates `position-time-data.js`. The stations it fetches are listed in its `stationIds`, so add a new station there.
+
+Each file is a separate asset that the app downloads the first time a student uses that station, so the files don't add to the app's startup download.
 
 Data endpoint requires a Bearer token. Token can be obtained by registering for a free account at https://www.earthscope.org. The bearer token for the CC developer account is available in 1Password. The token should be placed in a local `.env` file (which should _not_ be committed to GitHub):
 ```

@@ -9,7 +9,9 @@ export const AcresCovered = observer(function AcresCovered_() {
 
   return (
     <div className="acres-covered-box">
-      <div className="acres-covered-label">Total Area Covered:</div>
+      <div className="acres-covered-label">
+        {lavaSimulation.runLabelPrefix}Total Area Covered:
+      </div>
       <div className="acres-covered-value">
         {Math.round(lavaSimulation.acresCovered).toLocaleString()} acres
       </div>

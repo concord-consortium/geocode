@@ -1,0 +1,152 @@
+import BlocksTab from "../../support/elements/BlocksTab";
+import ModelOptions from "../../support/elements/ModelOptionPanel";
+
+const blocksTab = new BlocksTab();
+const modelOptions = new ModelOptions();
+
+// LavaCoder's map is a Cesium globe, which needs WebGL.
+function hasWebGL() {
+  const canvas = document.createElement("canvas");
+  return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+}
+
+// The app exposes its current Cesium viewer to Cypress. A program that creates a data table switches to the
+// Data tab, which replaces the viewer, so always read it afresh from the window. Reading a property of a viewer
+// that has been destroyed throws, which Cypress retries until the new viewer is in place.
+const viewerValue = (path, options) => cy.window().its(`lavaCoderViewer.${path}`, options);
+const viewer = () => cy.window().its("lavaCoderViewer", { timeout: 60000 }).should(v => {
+  expect(v.isDestroyed()).to.equal(false);
+});
+const cameraValue = path => viewerValue(`camera.${path}`);
+const visibleButton = className => cy.get(`.${className}`).filter(":visible");
+
+function dragOnMap(dx, dy) {
+  viewer().then(v => {
+    const win = v.container.ownerDocument.defaultView;
+    const canvas = v.scene.canvas;
+    const rect = canvas.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const pointer = (type, px, py, buttons) => new win.PointerEvent(type, {
+      bubbles: true, clientX: px, clientY: py, button: 0, buttons, isPrimary: true, pointerId: 1, pointerType: "mouse"
+    });
+    canvas.dispatchEvent(pointer("pointerdown", x, y, 1));
+    for (let i = 1; i <= 10; i++) {
+      canvas.dispatchEvent(pointer("pointermove", x + dx * i / 10, y + dy * i / 10, 1));
+    }
+    canvas.dispatchEvent(pointer("pointerup", x + dx, y + dy, 0));
+  });
+}
+
+// Lists each loaded tile's imagery entries, by layer.
+function tileImageryLayers(v) {
+  const tiles = [];
+  v.scene.globe._surface.forEachLoadedTile(tile => {
+    tiles.push(tile.data.imagery.map(tileImagery => (tileImagery.loadingImagery ?? tileImagery.readyImagery).imageryLayer));
+  });
+  return tiles;
+}
+
+// Recreates CesiumGS/cesium#14192: removes and destroys a layer in the frame it becomes ready, after another layer
+// was added.
+function removeLayerAsItBecomesReady(v) {
+  const layers = v.imageryLayers;
+  const baseLayer = layers.get(layers.length - 1);
+  const ImageryLayer = baseLayer.constructor;
+  const provider = baseLayer.imageryProvider;
+
+  let resolveProvider;
+  const removed = ImageryLayer.fromProviderAsync(new Promise(resolve => { resolveProvider = resolve; }));
+  layers.add(removed);
+  const later = ImageryLayer.fromProviderAsync(Promise.resolve(provider));
+  layers.add(later);
+
+  return new Promise(resolve => later.readyEvent.addEventListener(resolve)).then(() => new Promise(resolve => {
+    removed.readyEvent.addEventListener(() => {
+      // Cesium has just appended the layer's tile imagery; no frame has run since
+      const before = tileImageryLayers(v);
+      layers.remove(removed, true);
+      const after = tileImageryLayers(v);
+      layers.remove(later, true);
+      resolve({
+        tilesWithSplitImagery: before.filter(tile => {
+          const first = tile.indexOf(removed);
+          return first >= 0 && tile.slice(first, tile.lastIndexOf(removed) + 1).some(layer => layer !== removed);
+        }).length,
+        tilesWithLeftovers: after.filter(tile => tile.includes(removed)).length
+      });
+    });
+    resolveProvider(provider);
+  }));
+}
+
+context("LavaCoder camera", () => {
+  before(function () {
+    if (!hasWebGL()) this.skip();
+
+    cy.visit("/?unit=LavaCoder");
+    modelOptions.getModelOptionsMenu().click();
+    modelOptions.selectInitialCode("Molasses Location");
+    modelOptions.getModelOptionsMenu().click();
+    viewer().should(v => expect(v.scene.globe.tilesLoaded).to.equal(true));
+  });
+
+  it("removes all of an imagery layer's tile imagery, even when it was split", () => {
+    viewer().then({ timeout: 30000 }, v => removeLayerAsItBecomesReady(v)).then(result => {
+      // If this fails, Cesium no longer splits a layer's tile imagery and the test needs another way to do it
+      expect(result.tilesWithSplitImagery, "tiles with split imagery before removal").to.be.greaterThan(0);
+      expect(result.tilesWithLeftovers, "tiles with imagery left after removal").to.equal(0);
+    });
+    // Rendering a few frames would fail if a destroyed layer were left on any tile
+    cy.wait(1000);
+    cy.get(".cesium-widget-errorPanel").should("not.exist");
+  });
+
+  it("lets the user move the camera during an eruption", () => {
+    cameraValue("positionCartographic.height").then(homeHeight => {
+      blocksTab.runProgram();
+      blocksTab.getPauseButton().should("exist");
+      // Wait for the lava overlay, which adds an imagery layer on top of the ocean and base layers
+      viewerValue("imageryLayers.length", { timeout: 60000 }).should("be.greaterThan", 2);
+
+      cameraValue("positionCartographic.height").then(height => {
+        visibleButton("zoom-in-button").click();
+        cameraValue("positionCartographic.height").should("be.lessThan", height);
+      });
+      cameraValue("positionCartographic.height").then(height => {
+        visibleButton("zoom-out-button").click();
+        cameraValue("positionCartographic.height").should("be.greaterThan", height);
+      });
+
+      cameraValue("heading").then(heading => {
+        visibleButton("rotate-heading-button").click();
+        visibleButton("rotate-heading-button").should("have.class", "active");
+        dragOnMap(150, 0);
+        cameraValue("heading").should("not.be.closeTo", heading, 0.01);
+      });
+      cameraValue("positionCartographic.longitude").then(longitude => {
+        visibleButton("panning-mode-button").click();
+        visibleButton("panning-mode-button").should("have.class", "active");
+        dragOnMap(150, 0);
+        cameraValue("positionCartographic.longitude").should("not.be.closeTo", longitude, 1e-5);
+      });
+      cameraValue("pitch").then(pitch => {
+        visibleButton("rotate-pitch-button").click();
+        visibleButton("rotate-pitch-button").should("have.class", "active");
+        dragOnMap(0, 30);
+        cameraValue("pitch").should("not.be.closeTo", pitch, 0.01);
+      });
+
+      visibleButton("zoom-in-button").click();
+      visibleButton("home-view-button").click();
+      cameraValue("positionCartographic.height").should(height => {
+        expect(height).to.be.closeTo(homeHeight, homeHeight * 0.05);
+      });
+
+      // Everything above should have happened during the eruption
+      blocksTab.getPauseButton().should("exist");
+      cy.get("[data-test=Run-button]", { timeout: 120000 }).should("exist");
+      cy.get(".cesium-widget-errorPanel").should("not.exist");
+    });
+  });
+});

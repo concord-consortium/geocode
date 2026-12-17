@@ -21,7 +21,10 @@ before(() => {
     modelOptions.getModelOptionsMenu().click();
     blocksTab.setSpeedControl("fast");
     blocksTab.runProgram();
-    cy.wait(4000);
+    // The Pause button turns back into the Run button when the program finishes. Seeing Pause first shows
+    // the program has started, as Run is visible before then too.
+    blocksTab.getPauseButton().should('be.visible');
+    blocksTab.getRunButton({ timeout: 60000 }).should('be.visible');
     rightPanel.getMonteCarloTab().click();
   });
 beforeEach(()=>{

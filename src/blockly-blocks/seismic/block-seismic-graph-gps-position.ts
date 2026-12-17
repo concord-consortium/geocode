@@ -3,7 +3,7 @@ import { javascriptGenerator, Order } from "blockly/javascript";
 import * as strings from '../../strings/blockly-blocks/seismic/seismic-graph';
 import {positionStationNames} from '../../assets/data/seismic/position-time-data';
 
-const stationOptions: [string, string][] = positionStationNames.sort().map(station => [station, station]);
+const stationOptions: [string, string][] = [...positionStationNames].sort().map(station => [station, station]);
 const { RIGHT } = Blockly.inputs.Align;
 
 Blockly.Blocks.graph_gps_position = {

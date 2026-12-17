@@ -59,16 +59,22 @@ export class BlocklyController {
   @action
   public run = () => {
     if (!this.validateLoops()) return;
-    
+    // running takes over from a step that's waiting, such as for a download or a simulation
+    this.steppingThroughBlock = false;
+
     this.stores.seismicSimulation.reset();
-    this.stores.lavaSimulation.reset();
+    // resetting would stop the simulation a waiting step needs to finish
+    if (!this.interpreterController?.isWaiting()) {
+      this.stores.lavaSimulation.reset();
+    }
 
     const reset = () => {
       this.setCode(this.code, this.workspace);
     };
     if (this.interpreterController && this.code) {
-      this.interpreterController.run(reset);
+      // set first, as a program that has already been stepped to its end completes, and resets, right away
       this.running = true;
+      this.interpreterController.run(reset);
     }
 
     this.stores.chartsStore.reset();
@@ -122,10 +128,14 @@ export class BlocklyController {
    * This sets steppingThroughBlock to true, and then repeatedly calls `step` on the interpreter
    * until steppingThroughBlock is false. All blocks are wrapped with code that will call endStep
    * at the end of the block's function, which will set steppingThroughBlock to false.
+   * A block that waits, such as for a download or a simulation, finishes when the wait does.
    */
   @action
   public step = () => {
     if (!this.validateLoops()) return;
+    const controller = this.interpreterController;
+    // the step that's waiting finishes the block when the wait is over
+    if (!controller || controller.isWaiting()) return;
 
     this.steppingThroughBlock = true;
 
@@ -133,15 +143,20 @@ export class BlocklyController {
     const maxInvocations = 100;
     let invocations = 0;
 
-    const stepAsync = () => {
-      if (this.interpreterController) {
-        this.interpreterController.step();
-      }
-      if (this.steppingThroughBlock && invocations++ < maxInvocations) {
-        setTimeout(stepAsync, 0); // async to allow endStep to be called
+    const stepThroughBlock = () => {
+      // loading a program replaces the controller, which ends this step
+      while (controller === this.interpreterController && this.steppingThroughBlock &&
+             invocations++ < maxInvocations) {
+        if (controller.isWaiting()) {
+          // waiting doesn't count toward the limit, which would otherwise run out during a slow wait
+          invocations--;
+          controller.whenReady(stepThroughBlock);
+          return;
+        }
+        controller.step();
       }
     };
-    stepAsync();
+    stepThroughBlock();
   };
 
   // called by interpreted block code

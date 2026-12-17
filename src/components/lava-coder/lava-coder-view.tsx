@@ -49,7 +49,6 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   } = uiStore;
   const [lavaCoderElt, setLavaCoderElt] = useState<HTMLDivElement | null>(null);
   const mapLabels: Record<LavaMapType, string> = {
-    develop: "Develop",
     terrain: "Terrain",
     terrainWithLabels: "Labeled",
     street: "Street"
@@ -61,11 +60,10 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   const viewer = useCesiumViewer(lavaCoderElt, mapType, terrainProvider);
 
-  const runningAndNotPaused = running && !lavaSimulation.paused;
   const {
     cameraMode, isAnimating, animateToCameraPitch, listenToCameraChange, setCameraMode, setDefaultCameraView, zoomIn,
     zoomOut
-  } = useCameraControls({ viewer, verticalExaggeration, disabled: runningAndNotPaused });
+  } = useCameraControls({ viewer, verticalExaggeration });
 
   const { replaceBaseLayer } = useWorldImagery();
 
@@ -154,7 +152,6 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   function toggleMapType() {
     const availableMapTypes = LavaMapTypes.filter(type => {
-      if (type === "develop") return false; // development map type is not available via toggle
       if (type === "terrain" && !showMapTypeTerrain) return false;
       if (type === "terrainWithLabels" && !showMapTypeLabeledTerrain) return false;
       if (type === "street" && !showMapTypeStreet) return false;
@@ -184,41 +181,29 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
           <CompassHeading viewer={viewer} />
         </div>
         <div className="home-view-controls">
-          <LavaIconButton
-            className="lava-icon-button home-view-button"
-            onClick={() => setDefaultCameraView()}
-            disabled={runningAndNotPaused}
-          >
+          <LavaIconButton className="lava-icon-button home-view-button" onClick={() => setDefaultCameraView()}>
             <HomeViewIcon />
           </LavaIconButton>
         </div>
         <div className="zoom-controls">
-          <LavaIconButton
-            className="lava-icon-button zoom-in-button"
-            onClick={() => zoomIn()}
-            disabled={runningAndNotPaused}
-          >
+          <LavaIconButton className="lava-icon-button zoom-in-button" onClick={() => zoomIn()}>
             <ZoomInIcon />
           </LavaIconButton>
-          <LavaIconButton
-            className="lava-icon-button zoom-out-button"
-            onClick={() => zoomOut()}
-            disabled={runningAndNotPaused}
-          >
+          <LavaIconButton className="lava-icon-button zoom-out-button" onClick={() => zoomOut()}>
             <ZoomOutIcon />
           </LavaIconButton>
         </div>
         <div className="rotate-pan-controls">
           <LavaIconButton className="lava-icon-button rotate-pitch-button" isActive={cameraMode === "pitch"}
-                          onClick={() => toggleCameraMode("pitch")} disabled={isRulerMode || runningAndNotPaused}>
+                          onClick={() => toggleCameraMode("pitch")} disabled={isRulerMode}>
             <RotatePitchIcon />
           </LavaIconButton>
           <LavaIconButton className="lava-icon-button rotate-heading-button" isActive={cameraMode === "heading"}
-                          onClick={() => toggleCameraMode("heading")} disabled={runningAndNotPaused}>
+                          onClick={() => toggleCameraMode("heading")}>
             <RotateHeadingIcon />
           </LavaIconButton>
           <LavaIconButton className="lava-icon-button panning-mode-button" isActive={cameraMode === "panning"}
-                          onClick={() => toggleCameraMode("panning")} disabled={runningAndNotPaused}>
+                          onClick={() => toggleCameraMode("panning")}>
             <MoveIcon />
           </LavaIconButton>
         </div>

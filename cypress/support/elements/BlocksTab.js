@@ -15,8 +15,8 @@ class BlocksTab{
     getCanvas(){
         return cy.get('.blocklyBlockCanvas');
     }
-    getRunButton(){
-        return cy.get('[data-test=Run-button]');
+    getRunButton(options){
+        return cy.get('[data-test=Run-button]', options);
     }
     getPauseButton(){
         return cy.get('[data-test=Pause-button]');

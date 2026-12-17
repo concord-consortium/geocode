@@ -3,7 +3,7 @@ import { Map as LeafletMap, LayerGroup, CircleMarker, Polyline } from "react-lea
 import { BaseComponent } from "../base";
 import { StationData } from "../../deformation";
 import { LatLng, LeafletMouseEvent } from "leaflet";
-import RawPositionTimeData from "../../assets/data/seismic/position-time-data";
+import { filterStationByPositionData } from "../../assets/data/seismic/position-time-data";
 
 interface IProps {
   map: LeafletMap | null;
@@ -24,9 +24,6 @@ export class MapGPSStationsLayer extends BaseComponent<IProps, IState> {
     const { visibleGPSStations, selectedGPSStationId, showVelocityArrows }
       = this.stores.seismicSimulation;
 
-    // stations for which we have position history
-    const positionStations = Object.keys(RawPositionTimeData);
-
     const stroke = "#9c9c9c";
     const selectedStroke = "#434343";
     const color = (selected: boolean, isPosition: boolean) =>
@@ -36,7 +33,7 @@ export class MapGPSStationsLayer extends BaseComponent<IProps, IState> {
 
     const stationMarker = ((stat: StationData) => {
       const selected = stat.id === selectedGPSStationId;
-      const isPosition = positionStations.includes(stat.id);
+      const isPosition = filterStationByPositionData(stat);
       const fill = color(selected, isPosition);
       return (
         <CircleMarker key={stat.id}
