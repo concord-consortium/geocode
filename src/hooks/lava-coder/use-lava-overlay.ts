@@ -107,7 +107,13 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
         const url = footprint.imageUrls[style] ?? visualizeLava(footprint.grid, eruption.residual, style);
         footprint.imageUrls[style] = url;
         const layer = createLavaLayer(url, footprint.grid, footprint.bounds);
-        viewer.imageryLayers.add(layer);
+
+        // Insert a background layer below the first eruption with a greater id so they stack properly.
+        const newerBackground = style === "background" && eruptionHistory.completedEruptions.find(other => {
+          return other.id > eruption.id && completedLayers.get(other.id)?.style === "background";
+        });
+        const newerLayer = newerBackground && completedLayers.get(newerBackground.id)?.layer;
+        viewer.imageryLayers.add(layer, newerLayer ? viewer.imageryLayers.indexOf(newerLayer) : undefined);
         completedLayers.set(eruption.id, { layer, style });
         layerAdded = true;
       });
