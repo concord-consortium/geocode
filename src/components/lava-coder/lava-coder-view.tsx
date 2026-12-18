@@ -110,6 +110,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     isRulerMode, getCursor: getRulerModeCursor, handleClick: handleRulerModeClick,
     handleMouseMove: handleRulerModeMouseMove, toggleRulerMode
   } = useRulerMode({ viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor });
+  // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
+  const isNormalMode = !isLatLongMode && !isRulerMode;
 
   // the Ruler button is the only way out of Ruler mode, so leave the mode if an author hides it
   useEffect(() => {
@@ -124,9 +126,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeMouseMove({ latitude, longitude, elevation, position });
     }
     setCursor(_cursor);
-    // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
-    setIsOverVentMarker(!isLatLongMode && !isRulerMode && getSelectableEruptionAt(position) != null);
-  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
+    setIsOverVentMarker(isNormalMode && getSelectableEruptionAt(position) != null);
+  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeMouseMove, isLatLongMode, isNormalMode, isRulerMode]);
 
   const setLatLongPoint = useCallback((latLong: ILatLongElevation) => {
     uiStore.setLatLongPoint(latLong.latitude, latLong.longitude, latLong.elevation);
@@ -148,13 +149,13 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeClick({ latitude, longitude, elevation, position });
       setCursor(getRulerModeCursor(position));
     }
-    if (!isLatLongMode && !isRulerMode) {
+    if (isNormalMode) {
       selectVentMarkerAt(position);
       // the selection may have changed what a click here would do
       setIsOverVentMarker(getSelectableEruptionAt(position) != null);
     }
-  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeClick, isLatLongMode, isRulerMode, selectVentMarkerAt,
-      verticalExaggeration]);
+  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeClick, isLatLongMode, isNormalMode, isRulerMode,
+      selectVentMarkerAt, verticalExaggeration]);
 
   useCesiumMouseEvents(viewer, handleMouseMove, handleClick);
 

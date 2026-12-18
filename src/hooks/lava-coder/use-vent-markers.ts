@@ -44,13 +44,13 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
 
       removeMarkers();
       eruptions.forEach(eruption => eruptionMap.set(eruption.id, eruption));
-      // Cesium places each marker on the drawn terrain (including its vertical exaggeration), as it does the flags.
       markers.forEach(marker => {
         const { highlighted, latitude, longitude } = marker;
         const entity = viewer.entities.add({
           position: Cartesian3.fromDegrees(longitude, latitude),
           billboard: {
             color: highlighted ? Color.WHITE : fadedColor,
+            // on the terrain as drawn, including its vertical exaggeration
             heightReference: HeightReference.CLAMP_TO_GROUND,
             image,
             pixelOffset,

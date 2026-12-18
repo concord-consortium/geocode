@@ -1,8 +1,6 @@
-interface IVentEruption {
-  id: number;
-  ventLatitude: number;
-  ventLongitude: number;
-}
+import { EruptionType } from "../../models/eruption";
+
+type IVentEruption = Pick<EruptionType, "id" | "ventLatitude" | "ventLongitude">;
 
 export interface IVentMarker {
   eruptionIds: number[];

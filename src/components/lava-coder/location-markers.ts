@@ -11,19 +11,22 @@ const locationMarkerSvg = `<svg width="replace_with_width" height="replace_with_
 </svg>`;
 
 /**
- * Returns the marker as an SVG data URL. A nonzero outlineWidth widens the pin's white border by that many pixels,
- * and the image grows by that amount on every side, so the pin's tip ends up outlineWidth pixels above the image's
- * bottom edge.
+ * Returns the marker as an SVG data URL. A nonzero outlineWidth widens the pin's white border by that many pixels.
  */
 export function getLocationMarkerSvg(color: string, outlineWidth = 0) {
+  // The image grows by outlineWidth on every side to fit the wider border, so the pin's tip ends up outlineWidth
+  // pixels above the image's bottom edge.
   const width = kMarkerWidth + 2 * outlineWidth;
   const height = kMarkerHeight + 2 * outlineWidth;
+  // A stroke is centered on the border's edge, and its inner half falls on the border itself, so it takes twice
+  // outlineWidth to show outlineWidth pixels outside it.
   const outline = outlineWidth
     ? ` stroke="#FFF" stroke-width="${2 * outlineWidth}" stroke-linejoin="round"`
     : "";
   const svgText = locationMarkerSvg
     .replace("replace_with_width", `${width}`)
     .replace("replace_with_height", `${height}`)
+    // starting the view box at -outlineWidth keeps the pin centered in the larger image
     .replace("replace_with_view_box", `${-outlineWidth} ${-outlineWidth} ${width} ${height}`)
     .replace("replace_with_outline", outline)
     .replace("replace_with_color", color);
