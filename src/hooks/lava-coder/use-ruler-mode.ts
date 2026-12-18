@@ -16,7 +16,7 @@ interface IProps {
   verticalExaggeration: number;
   animateToCameraPitch: (pitch: number, exaggeration: number, isTemporary: boolean) => void;
   listenToCameraChange: (callback: () => void) => (() => void);
-  setCursor: (cursor: string) => void
+  setCursor: (cursor: string | undefined) => void
 }
 
 const kFirstPointId = "rulerFirstPoint";

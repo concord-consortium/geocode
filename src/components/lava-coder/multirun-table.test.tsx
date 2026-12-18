@@ -85,8 +85,8 @@ describe("MultirunTable", () => {
     const [first, second] = bodyRows();
     expect(first).not.toHaveClass("foreground");
     expect(second).toHaveClass("foreground");
-    expect(within(first).getByRole("button")).toHaveAttribute("aria-pressed", "false");
-    expect(within(second).getByRole("button")).toHaveAttribute("aria-pressed", "true");
+    expect(within(first).getByRole("button")).toHaveAttribute("aria-current", "false");
+    expect(within(second).getByRole("button")).toHaveAttribute("aria-current", "true");
   });
 
   it("selects a completed eruption when its row or its button is clicked", () => {

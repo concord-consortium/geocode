@@ -20,8 +20,8 @@ const MultirunTableRow = observer(function MultirunTableRow_({ eruption }: IMult
     <tr className={clsx("multirun-row", { selectable, foreground })} onClick={select}>
       <td className="run">
         <button
-          // aria-pressed rather than a grid role, because this table has no grid keyboard navigation
-          aria-pressed={foreground}
+          // aria-current rather than a grid role, because this table has no grid keyboard navigation
+          aria-current={foreground}
           aria-label={`Show run ${eruption.id} on the map`}
           className="run-button"
           disabled={!selectable}
@@ -50,9 +50,11 @@ const MultirunTableContent = observer(function MultirunTableContent_() {
   if (!lavaSimulation.hasMultirunTable) {
     return (
       <div className="multirun-empty">
-        <b>No data yet</b>
-        Add a “Create a multirun data table” block to the top of your program. Run your program
-        to collect your data.
+        <p><b>No data yet</b></p>
+        <p>
+          Add a “Create a multirun data table” block to the top of your program. Run your program
+          to collect your data.
+        </p>
       </div>
     );
   }
