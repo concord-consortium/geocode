@@ -13,7 +13,7 @@ export interface IVentMarker {
 
 /**
  * Returns one marker per vent location, combining eruptions at the same location so their markers don't stack.
- * The marker for the foreground eruption is highlighted and comes last, so it draws on top of the others.
+ * The marker for the foreground eruption is highlighted.
  */
 export function getVentMarkers(eruptions: IVentEruption[], foregroundEruptionId?: number): IVentMarker[] {
   const markers = new Map<string, IVentMarker>();
@@ -24,8 +24,7 @@ export function getVentMarkers(eruptions: IVentEruption[], foregroundEruptionId?
     if (id === foregroundEruptionId) marker.highlighted = true;
     markers.set(key, marker);
   });
-  const allMarkers = Array.from(markers.values());
-  return [...allMarkers.filter(marker => !marker.highlighted), ...allMarkers.filter(marker => marker.highlighted)];
+  return Array.from(markers.values());
 }
 
 /**

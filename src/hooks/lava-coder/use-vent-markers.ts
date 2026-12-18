@@ -8,7 +8,7 @@ import { lavaSimulation } from "../../stores/lava-simulation-store";
 import { getClickedEruptionId, getVentMarkers, IVentMarker } from "../../utilities/lava-coder/vent-markers";
 
 const fadedColor = Color.WHITE.withAlpha(fadedVentMarkerAlpha);
-// The outline extends the image below the pin's tip, so shift the image down to put the tip on the vent.
+// Shift the image down by the outline width, so the pin's tip sits on the vent (see getLocationMarkerSvg).
 const pixelOffset = new Cartesian2(0, ventMarkerOutlineWidth);
 
 interface IUseVentMarkersProps {
@@ -16,7 +16,7 @@ interface IUseVentMarkersProps {
 }
 /**
  * Marks the vent of each eruption in the eruption history. The foreground eruption's marker is opaque, and the
- * others are faded. The markers go away when the history is cleared, i.e. when a program runs or the model resets.
+ * others are faded. The markers go away when the model resets and clears the eruption history.
  * Clicking a marker makes one of its eruptions the selected eruption.
  */
 export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
@@ -26,9 +26,10 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
     if (!viewer) return;
 
     const image = getLocationMarkerSvg(ventMarkerColor, ventMarkerOutlineWidth);
+    const markerMap = markersByEntity.current;
     const removeMarkers = () => {
-      markersByEntity.current.forEach((_marker, entity) => viewer.entities.remove(entity));
-      markersByEntity.current.clear();
+      markerMap.forEach((_marker, entity) => viewer.entities.remove(entity));
+      markerMap.clear();
     };
 
     const dispose = autorun(() => {
@@ -49,30 +50,36 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
             verticalOrigin: VerticalOrigin.BOTTOM
           }
         });
-        markersByEntity.current.set(entity, marker);
+        markerMap.set(entity, marker);
       });
     });
 
     return () => {
       dispose();
-      if (!viewer.isDestroyed()) removeMarkers();
+      if (viewer.isDestroyed()) {
+        markerMap.clear();
+      } else {
+        removeMarkers();
+      }
     };
   }, [viewer]);
 
-  // Returns the vent marker at the given screen position, if there is one
-  const getVentMarkerAt = useCallback((position: Cartesian2) => {
-    if (!viewer || markersByEntity.current.size === 0) return undefined;
+  // Returns the id of the eruption a click at the given screen position would select, if a click there would change
+  // the selection. Like setSelectedEruption, it allows only a complete eruption, and none while one is erupting.
+  const getSelectableEruptionAt = useCallback((position: Cartesian2) => {
+    const { currentEruption, eruptionHistory, foregroundEruption } = lavaSimulation;
+    if (!viewer || markersByEntity.current.size === 0 || currentEruption) return undefined;
     const picked = viewer.scene.pick(position);
-    return picked?.id instanceof Entity ? markersByEntity.current.get(picked.id) : undefined;
+    const marker = picked?.id instanceof Entity ? markersByEntity.current.get(picked.id) : undefined;
+    if (!marker) return undefined;
+    const id = getClickedEruptionId(marker.eruptionIds, foregroundEruption?.id);
+    return id !== foregroundEruption?.id && eruptionHistory.getEruption(id)?.complete ? id : undefined;
   }, [viewer]);
 
-  // Selects an eruption of the vent marker at the given screen position, if there is a marker there
   const selectVentMarkerAt = useCallback((position: Cartesian2) => {
-    const marker = getVentMarkerAt(position);
-    if (marker) {
-      lavaSimulation.setSelectedEruption(getClickedEruptionId(marker.eruptionIds, lavaSimulation.foregroundEruption?.id));
-    }
-  }, [getVentMarkerAt]);
+    const id = getSelectableEruptionAt(position);
+    if (id != null) lavaSimulation.setSelectedEruption(id);
+  }, [getSelectableEruptionAt]);
 
-  return { getVentMarkerAt, selectVentMarkerAt };
+  return { getSelectableEruptionAt, selectVentMarkerAt };
 }

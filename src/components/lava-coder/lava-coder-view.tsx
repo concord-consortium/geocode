@@ -68,7 +68,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   const { replaceBaseLayer } = useWorldImagery();
 
-  const { getVentMarkerAt, selectVentMarkerAt } = useVentMarkers({ viewer });
+  const { getSelectableEruptionAt, selectVentMarkerAt } = useVentMarkers({ viewer });
   useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
@@ -122,9 +122,9 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeMouseMove({ latitude, longitude, elevation, position });
     }
     // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
-    if (!isLatLongMode && !isRulerMode && getVentMarkerAt(position)) _cursor = "pointer";
+    if (!isLatLongMode && !isRulerMode && getSelectableEruptionAt(position) != null) _cursor = "pointer";
     setCursor(_cursor);
-  }, [getRulerModeCursor, getVentMarkerAt, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
+  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
 
   const setLatLongPoint = useCallback((latLong: ILatLongElevation) => {
     uiStore.setLatLongPoint(latLong.latitude, latLong.longitude, latLong.elevation);

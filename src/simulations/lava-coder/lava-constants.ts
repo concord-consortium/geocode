@@ -41,6 +41,6 @@ export const flagLabelInfo = {
 // Vent marker constants. Red sets vent markers apart from the flags, and the wider white outline sets them apart
 // from the red of the lava.
 export const ventMarkerColor = "#e0261b";
-export const ventMarkerOutlineWidth = 1.5;
+export const ventMarkerOutlineWidth = 1;
 // Opacity of the markers for eruptions other than the foreground one
 export const fadedVentMarkerAlpha = 0.4;

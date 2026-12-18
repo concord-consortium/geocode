@@ -36,9 +36,14 @@ describe("getVentMarkers", () => {
     ]);
   });
 
-  it("orders the highlighted marker last, so it draws on top of nearby faded markers", () => {
-    const eruptions = [eruption(1, 19.4, -155.3), eruption(2, 19.5, -155.4), eruption(3, 19.6, -155.5)];
-    expect(getVentMarkers(eruptions, 1).map(marker => marker.eruptionIds)).toEqual([[2], [3], [1]]);
+  it("keeps eruptions apart when they share only a latitude or only a longitude", () => {
+    const eruptions = [eruption(1, 19.4, -155.3), eruption(2, 19.4, -155.4), eruption(3, 19.5, -155.3)];
+    expect(getVentMarkers(eruptions, 3).map(marker => marker.eruptionIds)).toEqual([[1], [2], [3]]);
+  });
+
+  it("highlights no marker when there is no foreground eruption", () => {
+    const eruptions = [eruption(1, 19.4, -155.3), eruption(2, 19.5, -155.4)];
+    expect(getVentMarkers(eruptions, undefined).map(marker => marker.highlighted)).toEqual([false, false]);
   });
 });
 

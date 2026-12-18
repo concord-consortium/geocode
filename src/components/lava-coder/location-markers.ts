@@ -4,7 +4,7 @@ const kMarkerHeight = 33;
 const locationMarkerSvg = `<svg width="replace_with_width" height="replace_with_height" viewBox="replace_with_view_box" xmlns="http://www.w3.org/2000/svg">
   <g fill="none">
     <path d="M0 0h23v33H0z"/>
-    <path d="M11.5 0C17.851 0 23 5.149 23 11.5c0 1.884-.412 3.644-1.229 5.5-.87 1.971-6.065 10.027-7.35 12.442a57.927 57.927 0 0 0-1.113 2.205c-.863 1.804-2.753 1.804-3.616 0a57.918 57.918 0 0 0-1.114-2.205l-.203-.372C6.82 26.29 2.059 18.88 1.23 17.002.412 15.146 0 13.385 0 11.5 0 5.149 5.149 0 11.5 0z" fill="#FFF" replace_with_outline/>
+    <path d="M11.5 0C17.851 0 23 5.149 23 11.5c0 1.884-.412 3.644-1.229 5.5-.87 1.971-6.065 10.027-7.35 12.442a57.927 57.927 0 0 0-1.113 2.205c-.863 1.804-2.753 1.804-3.616 0a57.918 57.918 0 0 0-1.114-2.205l-.203-.372C6.82 26.29 2.059 18.88 1.23 17.002.412 15.146 0 13.385 0 11.5 0 5.149 5.149 0 11.5 0z" fill="#FFF"replace_with_outline/>
     <path d="M11.5 1.5c5.523 0 10 4.477 10 10 0 6.13-5 10-9.545 19.5-.32.667-.59.667-.91 0C6.5 21.5 1.5 17.63 1.5 11.5c0-5.523 4.477-10 10-10z" fill="#000"/>
     <path d="M11.5 3a8.5 8.5 0 0 1 8.5 8.5c0 1.443-.317 2.798-.974 4.29l-.106.223c-.33.664-1.039 1.871-1.897 3.289l-3.683 6.033c-.666 1.105-1.228 2.06-1.567 2.698l-.273.521-.273-.52-.206-.38c-.493-.883-1.265-2.168-2.124-3.575l-3.055-5c-.902-1.494-1.62-2.726-1.867-3.287C3.317 14.299 3 12.943 3 11.5A8.5 8.5 0 0 1 11.5 3z" fill="replace_with_color"/>
   </g>
@@ -19,7 +19,7 @@ export function getLocationMarkerSvg(color: string, outlineWidth = 0) {
   const width = kMarkerWidth + 2 * outlineWidth;
   const height = kMarkerHeight + 2 * outlineWidth;
   const outline = outlineWidth
-    ? `stroke="#FFF" stroke-width="${2 * outlineWidth}" stroke-linejoin="round"`
+    ? ` stroke="#FFF" stroke-width="${2 * outlineWidth}" stroke-linejoin="round"`
     : "";
   const svgText = locationMarkerSvg
     .replace("replace_with_width", `${width}`)
