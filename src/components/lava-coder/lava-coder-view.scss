@@ -5,21 +5,21 @@
   flex-direction: column;
   background: white;
 
-  &.panning {
-    cursor: all-scroll;
-  }
-
-  &.heading {
-    cursor: ew-resize;
-  }
-
-  &.pitch {
-    cursor: ns-resize;
-  }
-
   .lava-coder-simulation {
     width: 100%;
     height: 100%;
+
+    &.panning {
+      cursor: all-scroll;
+    }
+
+    &.heading {
+      cursor: ew-resize;
+    }
+
+    &.pitch {
+      cursor: ns-resize;
+    }
   }
 
   .lava-overlay-controls-left {

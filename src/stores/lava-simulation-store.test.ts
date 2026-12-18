@@ -96,7 +96,7 @@ describe("lava simulation store eruptions", () => {
     sim.runSimulation("lava");
     sendLavaGrid(MockWorker.instances[1], true);
 
-    expect(sim.multirunEruptions.completedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
+    expect(sim.completedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
   });
 
   it("records one eruption for a lava and vog run", () => {

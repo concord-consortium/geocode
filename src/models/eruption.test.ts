@@ -11,7 +11,6 @@ describe("MultirunEruptions", () => {
 
   it("starts empty", () => {
     expect(multirunEruptions.orderedEruptions).toEqual([]);
-    expect(multirunEruptions.completedEruptions).toEqual([]);
     expect(multirunEruptions.latestEruption).toBeUndefined();
     expect(multirunEruptions.nextId).toBe(1);
   });
@@ -48,14 +47,6 @@ describe("MultirunEruptions", () => {
 
     expect(first.coveredCells).toBe(12);
     expect(first.pulseCount).toBe(3);
-  });
-
-  it("lists only completed eruptions", () => {
-    const first = multirunEruptions.addEruption(kSettings);
-    multirunEruptions.addEruption({ ...kSettings, residual: 10 });
-    first.setComplete();
-
-    expect(multirunEruptions.completedEruptions).toEqual([first]);
   });
 
   it("reuses the id of a removed latest eruption", () => {

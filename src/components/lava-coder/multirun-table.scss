@@ -1,6 +1,6 @@
 @use "./lava-vars.scss" as vars;
 
-$multirun-table-border: 1px solid #3baa1d;
+$multirun-table-border: 1px solid vars.$eruption-blue-outline;
 $multirun-table-margin: 5px;
 
 .multirun-table-container {
@@ -69,12 +69,12 @@ $multirun-table-margin: 5px;
       cursor: pointer;
 
       &:hover {
-        background-color: vars.$green-1-select;
+        background-color: vars.$eruption-blue-hover;
       }
     }
 
     &.foreground {
-      background-color: vars.$green-2-hover;
+      background-color: vars.$eruption-blue-select;
     }
   }
 

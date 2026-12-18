@@ -47,9 +47,6 @@ export const MultirunEruptions = types.model("MultirunEruptions", {
   }
 }))
 .views(self => ({
-  get completedEruptions() {
-    return self.orderedEruptions.filter(eruption => eruption.complete);
-  },
   get latestEruption(): EruptionType | undefined {
     return self.orderedEruptions[self.orderedEruptions.length - 1];
   }

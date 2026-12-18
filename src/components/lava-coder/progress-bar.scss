@@ -1,3 +1,5 @@
+@use "./lava-vars.scss" as vars;
+
 .progress-bar-area {
   align-items: center;
   box-sizing: border-box;
@@ -34,7 +36,7 @@
       }
 
       .outline {
-        border: 3px solid #4691ff;
+        border: 3px solid vars.$eruption-blue-outline;
         height: 100%;
         left: -3px;
         position: absolute;

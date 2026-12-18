@@ -192,8 +192,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
   return (
-    <div className={clsx("lava-coder-view", cameraMode)} style={containerStyle}>
-      <div ref={elt => setLavaCoderElt(elt)} className="lava-coder-simulation" />
+    <div className="lava-coder-view" style={containerStyle}>
+      <div ref={elt => setLavaCoderElt(elt)} className={clsx("lava-coder-simulation", cameraMode)} />
       <ProgressBar />
       <div className="lava-overlay-controls-left">
         <div className="compass-heading-indicator">
