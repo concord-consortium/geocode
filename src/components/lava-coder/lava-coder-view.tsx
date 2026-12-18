@@ -71,6 +71,13 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const { getSelectableEruptionAt, selectVentMarkerAt } = useVentMarkers({ viewer });
   // while true, the pointer cursor replaces the default cursor
   const [isOverVentMarker, setIsOverVentMarker] = useState(false);
+  // No marker is clickable while an eruption is underway, and a reset removes the markers.
+  useEffect(() => {
+    return reaction(
+      () => [lavaSimulation.currentEruption, lavaSimulation.resetCount],
+      () => setIsOverVentMarker(false)
+    );
+  }, []);
   useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
@@ -150,12 +157,10 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       setCursor(getRulerModeCursor(position));
     }
     if (isNormalMode) {
-      selectVentMarkerAt(position);
-      // the selection may have changed what a click here would do
-      setIsOverVentMarker(getSelectableEruptionAt(position) != null);
+      setIsOverVentMarker(selectVentMarkerAt(position));
     }
-  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeClick, isLatLongMode, isNormalMode, isRulerMode,
-      selectVentMarkerAt, verticalExaggeration]);
+  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isNormalMode, isRulerMode, selectVentMarkerAt,
+      verticalExaggeration]);
 
   useCesiumMouseEvents(viewer, handleMouseMove, handleClick);
 

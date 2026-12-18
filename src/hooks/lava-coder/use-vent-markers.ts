@@ -72,22 +72,34 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
     };
   }, [viewer]);
 
-  // Returns the id of the eruption a click at the given screen position would select, if a click there would change
-  // the selection. Like setSelectedEruption, it allows only a complete eruption, and none while one is erupting.
-  const getSelectableEruptionAt = useCallback((position: Cartesian2) => {
-    const { currentEruption, foregroundEruption } = lavaSimulation;
-    if (!viewer || markersByEntity.current.size === 0 || currentEruption) return undefined;
+  const getMarkerAt = useCallback((position: Cartesian2) => {
+    if (!viewer || markersByEntity.current.size === 0) return undefined;
     const picked = viewer.scene.pick(position);
-    const marker = picked?.id instanceof Entity ? markersByEntity.current.get(picked.id) : undefined;
-    if (!marker) return undefined;
-    const id = getClickedEruptionId(marker.eruptionIds, foregroundEruption?.id);
-    return id !== foregroundEruption?.id && eruptionsById.current.get(id)?.complete ? id : undefined;
+    return picked?.id instanceof Entity ? markersByEntity.current.get(picked.id) : undefined;
   }, [viewer]);
 
+  // Returns the id of the eruption a click on the marker would select, if a click would change the selection.
+  // Like setSelectedEruption, it allows only a complete eruption, and none while one is erupting.
+  const getSelectableEruption = useCallback((marker?: IVentMarker) => {
+    const { currentEruption, foregroundEruption } = lavaSimulation;
+    if (!marker || currentEruption) return undefined;
+    const id = getClickedEruptionId(marker.eruptionIds, foregroundEruption?.id);
+    return id !== foregroundEruption?.id && eruptionsById.current.get(id)?.complete ? id : undefined;
+  }, []);
+
+  const getSelectableEruptionAt = useCallback((position: Cartesian2) => {
+    return getSelectableEruption(getMarkerAt(position));
+  }, [getMarkerAt, getSelectableEruption]);
+
+  // Selects the eruption a click at the given screen position selects, and returns whether another click there would
+  // change the selection again. Cesium shows the rebuilt markers only on its next render, so this checks the marker
+  // that was clicked rather than picking again.
   const selectVentMarkerAt = useCallback((position: Cartesian2) => {
-    const id = getSelectableEruptionAt(position);
+    const marker = getMarkerAt(position);
+    const id = getSelectableEruption(marker);
     if (id != null) lavaSimulation.setSelectedEruption(id);
-  }, [getSelectableEruptionAt]);
+    return getSelectableEruption(marker) != null;
+  }, [getMarkerAt, getSelectableEruption]);
 
   return { getSelectableEruptionAt, selectVentMarkerAt };
 }

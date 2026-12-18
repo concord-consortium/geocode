@@ -80,7 +80,7 @@ describe("useVentMarkers", () => {
 
   beforeEach(() => {
     update({ eruptions: [], currentEruption: undefined, selectedEruptionId: undefined });
-    store.setSelectedEruption.mockClear();
+    store.setSelectedEruption.mockReset();
     entities = [];
     picked = undefined;
     destroyed = false;
@@ -120,6 +120,27 @@ describe("useVentMarkers", () => {
     expect(hook.getSelectableEruptionAt(position)).toBe(1);
     hook.selectVentMarkerAt(position);
     expect(store.setSelectedEruption).toHaveBeenCalledWith(1);
+  });
+
+  it("reports whether another click on the marker would change the selection", () => {
+    renderHook();
+    store.setSelectedEruption.mockImplementation((id: number) => update({ selectedEruptionId: id }));
+    update({ eruptions: [eruption(1, 19.4, -155.3), eruption(2, 19.4, -155.3), eruption(3, 19.5, -155.4)] });
+
+    // Cesium keeps picking the marker it drew before the selection rebuilt the markers
+    picked = { id: entityAt(19.4) };
+    // a shared vent steps on to its next eruption
+    expect(hook.selectVentMarkerAt(position)).toBe(true);
+    expect(store.selectedEruptionId).toBe(2);
+    // by the next click, Cesium has drawn the rebuilt markers
+    picked = { id: entityAt(19.4) };
+    expect(hook.selectVentMarkerAt(position)).toBe(true);
+    expect(store.selectedEruptionId).toBe(1);
+
+    // a vent with one eruption has nothing more to select
+    picked = { id: entityAt(19.5) };
+    expect(hook.selectVentMarkerAt(position)).toBe(false);
+    expect(store.selectedEruptionId).toBe(3);
   });
 
   it("ignores clicks that wouldn't change the selection", () => {
