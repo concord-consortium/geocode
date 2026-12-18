@@ -32,8 +32,8 @@ import { DeformationGraphPanel } from "./deformation/deformation-graph-panel";
 import { DeformationModel } from "./deformation/deformation-model";
 import { PlateMovementPanel } from "./deformation/plate-movement-panel";
 import { GPSStationTable } from "./gps-station-table";
-import { DataTable } from "./lava-coder/data-table";
 import { LavaCoderView } from "./lava-coder/lava-coder-view";
+import { MultirunTable } from "./lava-coder/multirun-table";
 import { LogComponent } from "./log-component";
 import { MapComponent, Scenario } from "./map/map-component";
 import { HistogramPanel } from "./montecarlo/histogram-panel";
@@ -610,7 +610,7 @@ export class AppComponent extends BaseComponent<IProps, IState> {
                 width={`${tabWidth}px`}
                 tabcolor={this.getRightTabColor(RightSectionTypes.DATA, unitName)}
                 rightpanel={"true"}
-                data-test={this.getRightTabName(RightSectionTypes.DATA) + "-panel"}
+                data-test={this.getRightTabName(RightSectionTypes.DATA, unitName) + "-panel"}
               >
                 { isLavaCoder &&
                   <div className="data-container">
@@ -623,7 +623,7 @@ export class AppComponent extends BaseComponent<IProps, IState> {
                       />
                     </div>
                     <div className="data-table-container">
-                      <DataTable dataTable={this.stores.lavaSimulation.dataTable} />
+                      <MultirunTable />
                     </div>
                   </div>
                 }
@@ -729,9 +729,9 @@ export class AppComponent extends BaseComponent<IProps, IState> {
                       rightofselected={rightTabIndex === (kRightTabInfo.data.index - 1) ? "true" : undefined}
                       backgroundcolor={this.getRightTabColor(RightSectionTypes.DATA, unitName)}
                       backgroundhovercolor={this.getRightTabHoverColor(RightSectionTypes.DATA)}
-                      data-test={this.getRightTabName(RightSectionTypes.DATA) + "-tab"}
+                      data-test={this.getRightTabName(RightSectionTypes.DATA, unitName) + "-tab"}
                     >
-                      {this.getRightTabName(RightSectionTypes.DATA)}
+                      {this.getRightTabName(RightSectionTypes.DATA, unitName)}
                     </BottomTab>
                   }
                   { showDeformation && isSeismic &&

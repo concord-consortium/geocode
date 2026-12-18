@@ -1,0 +1,94 @@
+@use "./lava-vars.scss" as vars;
+
+$multirun-table-border: 1px solid vars.$eruption-blue-outline;
+$multirun-table-margin: 5px;
+
+.multirun-table-container {
+  height: 100%;
+  width: 100%;
+}
+
+.multirun-empty {
+  align-items: center;
+  color: vars.$control-label;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  justify-content: center;
+  margin: $multirun-table-margin;
+  padding: 0 20%;
+  text-align: center;
+
+  p {
+    margin: 0;
+  }
+}
+
+.multirun-table-scroller {
+  margin: $multirun-table-margin;
+  max-height: calc(100% - 2 * #{$multirun-table-margin});
+  overflow-y: auto;
+}
+
+.multirun-table {
+  background-color: white;
+  // Collapsed borders do not move with a sticky header, so each cell draws its own
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  width: 100%;
+
+  th, td {
+    border-bottom: $multirun-table-border;
+    border-right: $multirun-table-border;
+    text-align: center;
+  }
+
+  .run {
+    border-left: $multirun-table-border;
+  }
+
+  th {
+    background-color: #f0f0f0;
+    border-top: $multirun-table-border;
+    height: 47px;
+    position: sticky;
+    top: 0;
+
+    &.run {
+      width: 16%;
+    }
+    &.thickness, &.volume, &.area {
+      width: 28%;
+    }
+  }
+
+  td {
+    height: 36px;
+  }
+
+  .multirun-row {
+    &.selectable {
+      cursor: pointer;
+
+      &:hover {
+        background-color: vars.$eruption-blue-hover;
+      }
+    }
+
+    &.foreground {
+      background-color: vars.$eruption-blue-select;
+    }
+  }
+
+  .run-button {
+    background: none;
+    border: none;
+    color: inherit;
+    cursor: inherit;
+    font: inherit;
+    height: 100%;
+    width: 100%;
+  }
+}

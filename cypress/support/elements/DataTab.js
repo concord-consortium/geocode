@@ -2,14 +2,14 @@ class DataTab {
     getDataPanel() {
         return cy.get('[data-test=Data-panel]');
     }
-    getDataTable() {
-        return cy.get('.data-table');
+    getMultirunPanel() {
+        return cy.get('[data-test=Multirun-panel]');
     }
-    getDataTableRows() {
-        return this.getDataTable().find('tbody tr');
+    getMultirunTable() {
+        return cy.get('.multirun-table');
     }
-    getDataTableContents() {
-        return this.getDataTableRows().find('td');
+    getMultirunEmptyMessage() {
+        return cy.get('.multirun-empty');
     }
 }
 

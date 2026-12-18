@@ -1,24 +1,23 @@
-import { EruptionHistory, EruptionHistoryType, EruptionSettings } from "./eruption";
+import { EruptionSettings, MultirunEruptions, MultirunEruptionsType } from "./eruption";
 
 const kSettings: EruptionSettings = { residual: 5, totalVolume: 1000, ventLatitude: 19.4, ventLongitude: -155.2 };
 
-describe("EruptionHistory", () => {
-  let history: EruptionHistoryType;
+describe("MultirunEruptions", () => {
+  let multirunEruptions: MultirunEruptionsType;
 
   beforeEach(() => {
-    history = EruptionHistory.create();
+    multirunEruptions = MultirunEruptions.create();
   });
 
   it("starts empty", () => {
-    expect(history.orderedEruptions).toEqual([]);
-    expect(history.completedEruptions).toEqual([]);
-    expect(history.latestEruption).toBeUndefined();
-    expect(history.nextId).toBe(1);
+    expect(multirunEruptions.orderedEruptions).toEqual([]);
+    expect(multirunEruptions.latestEruption).toBeUndefined();
+    expect(multirunEruptions.nextId).toBe(1);
   });
 
   it("numbers eruptions from 1 and records their settings", () => {
-    const first = history.addEruption(kSettings);
-    const second = history.addEruption({ ...kSettings, residual: 10 });
+    const first = multirunEruptions.addEruption(kSettings);
+    const second = multirunEruptions.addEruption({ ...kSettings, residual: 10 });
 
     expect(first.id).toBe(1);
     expect(first.residual).toBe(5);
@@ -29,20 +28,20 @@ describe("EruptionHistory", () => {
     expect(first.pulseCount).toBe(0);
     expect(first.complete).toBe(false);
     expect(second.id).toBe(2);
-    expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
-    expect(history.latestEruption).toBe(second);
-    expect(history.nextId).toBe(3);
+    expect(multirunEruptions.orderedEruptions.map(eruption => eruption.id)).toEqual([1, 2]);
+    expect(multirunEruptions.latestEruption).toBe(second);
+    expect(multirunEruptions.nextId).toBe(3);
   });
 
   it("finds an eruption by id", () => {
-    const first = history.addEruption(kSettings);
+    const first = multirunEruptions.addEruption(kSettings);
 
-    expect(history.getEruption(1)).toBe(first);
-    expect(history.getEruption(2)).toBeUndefined();
+    expect(multirunEruptions.getEruption(1)).toBe(first);
+    expect(multirunEruptions.getEruption(2)).toBeUndefined();
   });
 
   it("records an eruption's covered cells and pulse count", () => {
-    const first = history.addEruption(kSettings);
+    const first = multirunEruptions.addEruption(kSettings);
     first.setCoveredCells(12);
     first.setPulseCount(3);
 
@@ -50,28 +49,20 @@ describe("EruptionHistory", () => {
     expect(first.pulseCount).toBe(3);
   });
 
-  it("lists only completed eruptions", () => {
-    const first = history.addEruption(kSettings);
-    history.addEruption({ ...kSettings, residual: 10 });
-    first.setComplete();
-
-    expect(history.completedEruptions).toEqual([first]);
-  });
-
   it("reuses the id of a removed latest eruption", () => {
-    history.addEruption(kSettings);
-    history.addEruption({ ...kSettings, residual: 10 });
-    history.removeEruption(2);
+    multirunEruptions.addEruption(kSettings);
+    multirunEruptions.addEruption({ ...kSettings, residual: 10 });
+    multirunEruptions.removeEruption(2);
 
-    expect(history.orderedEruptions.map(eruption => eruption.id)).toEqual([1]);
-    expect(history.nextId).toBe(2);
+    expect(multirunEruptions.orderedEruptions.map(eruption => eruption.id)).toEqual([1]);
+    expect(multirunEruptions.nextId).toBe(2);
   });
 
   it("clears", () => {
-    history.addEruption(kSettings);
-    history.clear();
+    multirunEruptions.addEruption(kSettings);
+    multirunEruptions.clear();
 
-    expect(history.orderedEruptions).toEqual([]);
-    expect(history.nextId).toBe(1);
+    expect(multirunEruptions.orderedEruptions).toEqual([]);
+    expect(multirunEruptions.nextId).toBe(1);
   });
 });

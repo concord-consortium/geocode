@@ -3,7 +3,7 @@ import { KmlDataSource } from "@cesium/engine";
 import { observable } from "mobx";
 import { types } from "mobx-state-tree";
 import { DataRow, DataTable, DataTableType } from "../models/data-table";
-import { EruptionHistory, EruptionType } from "../models/eruption";
+import { Eruption, EruptionType, kSingleEruptionId, MultirunEruptions } from "../models/eruption";
 import {
   defaultEruptionVolume, defaultResidual, defaultShowWindPattern, defaultVentLatitude, defaultVentLongitude,
   flagLabels, kSquareMetersPerAcre, maxFlags
@@ -55,7 +55,11 @@ export const LavaSimulationStore = types
     parameterSet: false, // At least one parameter must be set before running the simulation
     voggedCells: 0,
     dataTable: undefined as DataTableType | undefined,
-    eruptionHistory: EruptionHistory.create(),
+    // The latest eruption begun while there was no multirun table. It is dropped when the next eruption begins.
+    singleEruption: undefined as EruptionType | undefined,
+    hasMultirunTable: false,
+    // The eruptions begun since the multirun table was created
+    multirunEruptions: MultirunEruptions.create(),
     currentEruption: undefined as EruptionType | undefined,
     selectedEruptionId: undefined as number | undefined,
     showWindPattern: defaultShowWindPattern,
@@ -68,16 +72,33 @@ export const LavaSimulationStore = types
     windPattern: null as WindPattern | null
   }))
   .views((self) => ({
-    get selectedEruption() {
-      return self.selectedEruptionId != null ? self.eruptionHistory.getEruption(self.selectedEruptionId) : undefined;
-    }
-  }))
-  .views((self) => ({
+    canSelect(eruption?: EruptionType) {
+      return !!eruption?.complete && !self.currentEruption;
+    },
     get cellArea() {
       return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
     },
+    get eruptions() {
+      const single = self.singleEruption ? [self.singleEruption] : [];
+      return [...single, ...self.multirunEruptions.orderedEruptions];
+    },
+    get orderedMultirunEruptions() {
+      return self.multirunEruptions.orderedEruptions;
+    },
+    get selectedEruption() {
+      return self.selectedEruptionId != null ? self.multirunEruptions.getEruption(self.selectedEruptionId) : undefined;
+    }
+  }))
+  .views((self) => ({
+    // The eruptions whose finished lava is drawn on the map, oldest first
+    get completedEruptions() {
+      return self.eruptions.filter(eruption => eruption.complete);
+    },
+    eruptionAcres(eruption?: EruptionType) {
+      return (eruption?.coveredCells ?? 0) * self.cellArea / kSquareMetersPerAcre;
+    },
     get foregroundEruption() {
-      return self.selectedEruption ?? self.eruptionHistory.latestEruption;
+      return self.selectedEruption ?? self.multirunEruptions.latestEruption ?? self.singleEruption;
     },
     isPointOnIsland(latitude: number, longitude: number) {
       if (!self.raster) return false;
@@ -125,15 +146,15 @@ export const LavaSimulationStore = types
   }))
   .views((self) => ({
     get acresCovered() {
-      const coveredCells = self.foregroundEruption?.coveredCells ?? 0;
-      return coveredCells * self.cellArea / kSquareMetersPerAcre; // Convert square meters to acres
+      return self.eruptionAcres(self.foregroundEruption);
     },
     get pulseCount() {
       return self.foregroundEruption?.pulseCount ?? 0;
     },
-    // Eruption ids count up from 1
+    // Only saved eruptions are numbered. Their ids count up from 1.
     get runNumber() {
-      return self.foregroundEruption?.id;
+      const eruption = self.foregroundEruption;
+      return eruption && eruption !== self.singleEruption ? eruption.id : undefined;
     }
   }))
   .views((self) => ({
@@ -152,13 +173,20 @@ export const LavaSimulationStore = types
     },
     beginEruption() {
       const incompleteEruption = self.currentEruption;
-      if (incompleteEruption) {
-        self.currentEruption = undefined;
-        self.eruptionHistory.removeEruption(incompleteEruption.id);
-      }
+      self.currentEruption = undefined;
+      if (incompleteEruption) self.multirunEruptions.removeEruption(incompleteEruption.id);
+      self.singleEruption = undefined;
+      eruptionFootprints.delete(kSingleEruptionId);
       self.selectedEruptionId = undefined;
+
       const { residual, totalVolume, ventLatitude, ventLongitude } = self;
-      self.currentEruption = self.eruptionHistory.addEruption({ residual, totalVolume, ventLatitude, ventLongitude });
+      const settings = { residual, totalVolume, ventLatitude, ventLongitude };
+      if (self.hasMultirunTable) {
+        self.currentEruption = self.multirunEruptions.addEruption(settings);
+      } else {
+        self.singleEruption = Eruption.create({ id: kSingleEruptionId, ...settings });
+        self.currentEruption = self.singleEruption;
+      }
     },
     clearDataTable() {
       self.dataTable = undefined;
@@ -166,11 +194,15 @@ export const LavaSimulationStore = types
     clearEruptions() {
       self.currentEruption = undefined;
       self.selectedEruptionId = undefined;
-      self.eruptionHistory.clear();
+      self.singleEruption = undefined;
+      self.multirunEruptions.clear();
       eruptionFootprints.clear();
     },
     clearFlagPositions() {
       self.flagLocations.clear();
+    },
+    clearMultirunTable() {
+      self.hasMultirunTable = false;
     },
     completeEruption() {
       const eruption = self.currentEruption;
@@ -190,6 +222,9 @@ export const LavaSimulationStore = types
     },
     newDataTable() {
       self.dataTable = DataTable.create();
+    },
+    newMultirunTable() {
+      self.hasMultirunTable = true;
     },
     pause() {
       self.paused = true;
@@ -212,7 +247,7 @@ export const LavaSimulationStore = types
         return;
       }
 
-      if (self.currentEruption || !self.eruptionHistory.getEruption(id)?.complete) return;
+      if (!self.canSelect(self.multirunEruptions.getEruption(id))) return;
 
       self.selectedEruptionId = id;
     },
@@ -370,6 +405,7 @@ export const LavaSimulationStore = types
       self.resetDefaults();
       self.clearFlagPositions();
       self.clearDataTable();
+      self.clearMultirunTable();
       self.clearEruptions();
       ++self.resetCount;
     }

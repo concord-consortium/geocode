@@ -19,11 +19,12 @@ jest.mock("../../stores/lava-simulation-store", () => {
   const { observable } = jest.requireActual("mobx");
   interface IEruption { id: number, complete: boolean, ventLatitude: number, ventLongitude: number }
   const mockStore = observable({
+    canSelect: (e?: IEruption) => !!e?.complete && !mockStore.currentEruption,
     setSelectedEruption: jest.fn(),
     eruptions: [] as IEruption[],
     currentEruption: undefined as object | undefined,
     selectedEruptionId: undefined as number | undefined,
-    get eruptionHistory() {
+    get multirunEruptions() {
       return {
         orderedEruptions: mockStore.eruptions,
         getEruption: (id: number) => mockStore.eruptions.find((e: IEruption) => e.id === id)
@@ -33,7 +34,7 @@ jest.mock("../../stores/lava-simulation-store", () => {
       const selected = mockStore.eruptions.find((e: IEruption) => e.id === mockStore.selectedEruptionId);
       return selected ?? mockStore.eruptions[mockStore.eruptions.length - 1];
     }
-  }, { setSelectedEruption: false });
+  }, { canSelect: false, setSelectedEruption: false });
   return { lavaSimulation: mockStore };
 });
 
@@ -101,7 +102,7 @@ describe("useVentMarkers", () => {
     ]);
   });
 
-  it("removes the markers when the eruption history is cleared, and on unmount", () => {
+  it("removes the markers when the eruptions are cleared, and on unmount", () => {
     const { unmount } = renderHook();
     update({ eruptions: [eruption(1, 19.4, -155.3)] });
     expect(entities.length).toBe(1);

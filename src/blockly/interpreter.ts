@@ -199,6 +199,15 @@ const makeInterpreterFunc = (blocklyController: BlocklyController, store: IStore
       }
 
       lavaSimulation.newDataTable();
+    });
+
+    addFunc("createMultirunTable", () => {
+      if (lavaSimulation.hasMultirunTable) {
+        blocklyController.throwError("There cannot be more than one multirun data table in the LavaCoder.");
+        return;
+      }
+
+      lavaSimulation.newMultirunTable();
       uiStore.displayTable();
     });
 

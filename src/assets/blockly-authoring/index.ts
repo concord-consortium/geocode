@@ -21,6 +21,7 @@ import WindDataCollection from "./code/wind-data-collection.xml";
 import FilteredWindDataCollection from "./code/filter-wind-data-collection.xml";
 import MolassesLocation from "./code/molasses-location.xml";
 import MolassesVog from "./code/molasses-vog.xml";
+import MolassesMultirun from "./code/molasses-multirun.xml";
 
 interface IBlocklyAuthoring {
   toolbox: Record<string, string>;
@@ -55,7 +56,8 @@ export const BlocklyAuthoring: IBlocklyAuthoring = {
     "Wind Data Collection": WindDataCollection,
     "Filtered Wind Data Collection": FilteredWindDataCollection,
     "Molasses Location": MolassesLocation,
-    "Molasses Vog": MolassesVog
+    "Molasses Vog": MolassesVog,
+    "Molasses Multirun": MolassesMultirun
   },
   tephraToolboxes: [
     "TephraFull",

@@ -21,9 +21,6 @@
     <block type="vog_wind_pattern" />
     <block type="vog_show_wind_pattern" />
     <block type="molasses_set_flag_location" />
-    <block type="molasses_compute_lava" />
-    <block type="molasses_compute_vog" />
-    <block type="molasses_add_data" />
   </category>
 
   <category name="Logic" colour="%{BKY_LOGIC_HUE}">
@@ -73,8 +70,7 @@
     <block type="lat_long"></block>
     <block type="molasses_impact"></block>
     <block type="math_arithmetic"></block>
-    <block type="molasses_create_table"></block>
-    <block type="molasses_add_row"></block>
+    <block type="molasses_create_multirun_table"></block>
   </category>
 
   <category name="Variables" colour="%{BKY_VARIABLES_HUE}" custom="VARIABLE"></category>

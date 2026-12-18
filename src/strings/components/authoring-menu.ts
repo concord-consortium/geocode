@@ -22,6 +22,7 @@ export const RIGHT_TABS = "Right Tabs";
 export const SHOW_CONDITIONS = "Show conditions?";
 export const SHOW_DATA = "Show data?";
 export const SHOW_MAP = "Show map?";
+export const SHOW_MULTIRUN = "Show multirun?";
 
 // shared additional options
 export const SHOW_SPEED_CONTROLS = "Show Speed Controls?";

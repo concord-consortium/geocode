@@ -75,12 +75,12 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     };
 
     const dispose = autorun(() => {
-      const { currentEruption, eruptionHistory, foregroundEruption } = lavaSimulation;
+      const { completedEruptions, currentEruption, foregroundEruption } = lavaSimulation;
       const replacedLayers: (ImageryLayer | null)[] = [];
 
       // Determine the style for each completed eruption.
       const styles = new Map<number, LavaRenderStyle>();
-      eruptionHistory.completedEruptions.forEach(eruption => {
+      completedEruptions.forEach(eruption => {
         styles.set(eruption.id, eruption === foregroundEruption ? "foreground" : "background");
       });
 
@@ -99,7 +99,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
 
       // Add layers for completed eruptions not showing a layer with the correct style.
       let layerAdded = false;
-      eruptionHistory.completedEruptions.forEach(eruption => {
+      completedEruptions.forEach(eruption => {
         const footprint = eruptionFootprints.get(eruption.id);
         const style = styles.get(eruption.id);
         if (completedLayers.has(eruption.id) || !footprint || !style) return;
@@ -107,7 +107,13 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
         const url = footprint.imageUrls[style] ?? visualizeLava(footprint.grid, eruption.residual, style);
         footprint.imageUrls[style] = url;
         const layer = createLavaLayer(url, footprint.grid, footprint.bounds);
-        viewer.imageryLayers.add(layer);
+
+        // Insert a background layer below the first eruption with a greater id so they stack properly.
+        const newerBackground = style === "background" && completedEruptions.find(other => {
+          return other.id > eruption.id && completedLayers.get(other.id)?.style === "background";
+        });
+        const newerLayer = newerBackground && completedLayers.get(newerBackground.id)?.layer;
+        viewer.imageryLayers.add(layer, newerLayer ? viewer.imageryLayers.indexOf(newerLayer) : undefined);
         completedLayers.set(eruption.id, { layer, style });
         layerAdded = true;
       });

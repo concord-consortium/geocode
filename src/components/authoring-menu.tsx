@@ -122,7 +122,7 @@ const AuthoringMenu: React.FC<IProps> = (props) => {
           </DatFolder>,
           <DatFolder title={strings.RIGHT_TABS} key="rightTabsFolder" closed={false}>
             <DatBoolean path="uiStore.showConditions" label={strings.SHOW_MAP} key="showMap" />
-            <DatBoolean path="uiStore.showData" label={strings.SHOW_DATA} key="showData" />
+            <DatBoolean path="uiStore.showData" label={strings.SHOW_MULTIRUN} key="showData" />
           </DatFolder>,
 
           <DatFolder title={strings.MAP_FEATURES} key="mapFeaturesFolder" closed={false}>
