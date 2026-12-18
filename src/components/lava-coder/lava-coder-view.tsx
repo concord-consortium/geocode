@@ -12,6 +12,7 @@ import { useLavaOverlay } from "../../hooks/lava-coder/use-lava-overlay";
 import { useRulerMode } from "../../hooks/lava-coder/use-ruler-mode";
 import { useShowWindPattern } from "../../hooks/lava-coder/use-show-wind-pattern";
 import { useTerrainProvider } from "../../hooks/lava-coder/use-terrain-provider";
+import { useVentMarkers } from "../../hooks/lava-coder/use-vent-markers";
 import { useVerticalExaggeration } from "../../hooks/lava-coder/use-vertical-exaggeration";
 import { useVog } from "../../hooks/lava-coder/use-vog";
 import { useWorldImagery } from "../../hooks/lava-coder/use-world-imagery";
@@ -68,6 +69,16 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   const { replaceBaseLayer } = useWorldImagery();
 
+  const { getSelectableEruptionAt, selectVentMarkerAt } = useVentMarkers({ viewer });
+  // while true, the pointer cursor replaces the default cursor
+  const [isOverVentMarker, setIsOverVentMarker] = useState(false);
+  // No marker is clickable while an eruption is underway, and a reset removes the markers.
+  useEffect(() => {
+    return reaction(
+      () => [lavaSimulation.currentEruption, lavaSimulation.resetCount],
+      () => setIsOverVentMarker(false)
+    );
+  }, []);
   useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
@@ -107,6 +118,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     isRulerMode, getCursor: getRulerModeCursor, handleClick: handleRulerModeClick,
     handleMouseMove: handleRulerModeMouseMove, toggleRulerMode
   } = useRulerMode({ viewer, verticalExaggeration, animateToCameraPitch, listenToCameraChange, setCursor });
+  // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
+  const isNormalMode = !isLatLongMode && !isRulerMode;
 
   // the Ruler button is the only way out of Ruler mode, so leave the mode if an author hides it
   useEffect(() => {
@@ -121,7 +134,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeMouseMove({ latitude, longitude, elevation, position });
     }
     setCursor(_cursor);
-  }, [getRulerModeCursor, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
+    setIsOverVentMarker(isNormalMode && getSelectableEruptionAt(position) != null);
+  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeMouseMove, isLatLongMode, isNormalMode, isRulerMode]);
 
   const setLatLongPoint = useCallback((latLong: ILatLongElevation) => {
     uiStore.setLatLongPoint(latLong.latitude, latLong.longitude, latLong.elevation);
@@ -143,7 +157,11 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeClick({ latitude, longitude, elevation, position });
       setCursor(getRulerModeCursor(position));
     }
-  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isRulerMode, verticalExaggeration]);
+    if (isNormalMode) {
+      setIsOverVentMarker(selectVentMarkerAt(position));
+    }
+  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isNormalMode, isRulerMode, selectVentMarkerAt,
+      verticalExaggeration]);
 
   useCesiumMouseEvents(viewer, handleMouseMove, handleClick);
 
@@ -169,7 +187,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     uiStore.clearLatLongPoint();
   }
 
-  const containerStyle: React.CSSProperties = { width, height, margin, cursor };
+  const containerStyle: React.CSSProperties = { width, height, margin, cursor: isOverVentMarker ? "pointer" : cursor };
 
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
