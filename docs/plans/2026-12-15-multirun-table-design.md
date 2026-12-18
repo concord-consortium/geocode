@@ -15,8 +15,8 @@ In scope:
 - Rename LavaCoder's Data tab to Multirun, in the tab bar and in Model Options.
 - Add the "Create a multirun data table" block.
 - Show a table with the columns Run, Lava Thickness, Eruption Volume and Total Area Covered.
-- Limit the table to a fixed number of rows, set by a named constant (5 for now). Eruptions after
-  that still run and appear on the map, but do not add rows.
+- Save and number eruptions only once the table exists. Before that, the map shows just the
+  current eruption.
 - Let the student select a completed eruption by clicking its row.
 
 Out of scope: removing the flag table's blocks and model, any change to camera controls during an
@@ -42,10 +42,12 @@ prototype (PR #464) touched all of these; they belong in separate changes.
 
 | Decision | Choice | Alternatives considered |
 |---|---|---|
-| Where row data lives | Rows are derived from `EruptionHistory`; the store only records where the table starts | A separate table model with a copied row per run, as in the prototype (duplicated state that must be kept in sync by run number); a table model holding a list of eruption ids (still needs cleanup when an unfinished eruption is removed) |
+| Where row data lives | Rows are the eruptions in `MultirunEruptions` (called `EruptionHistory` before this work), which holds only eruptions begun since the table was created | A separate table model with a copied row per run, as in the prototype (duplicated state that must be kept in sync by run number); a table model holding a list of eruption ids (still needs cleanup when an unfinished eruption is removed) |
 | When a row appears | When its eruption starts; Total Area Covered updates as lava spreads | Only when the eruption completes (the table is empty while lava flows) |
-| Run number | The eruption id, so a run has the same number everywhere it is named. If the table is created after an eruption, its first row is not run 1 | The row's position in the table (always starts at 1, but can disagree with the eruption's id) |
+| Run number | The eruption id, so a run has the same number everywhere it is named. Ids start at 1 with the first eruption after the table is created, because nothing earlier is saved | The row's position in the table (always starts at 1, but can disagree with the eruption's id) |
 | Rows | One for every eruption begun after the table was created; the body scrolls | A fixed limit on rows (tried first, at five) |
+| Eruptions without a table | Held in their own `singleEruption` slot, outside `MultirunEruptions`, with the fixed id `kSingleEruptionId = 0`. Multirun ids start at 1, so it never collides, and the footprint map and the map overlay go on keying by id | Inside `MultirunEruptions` with a `saved` flag (every reader would have to filter it out); a separate footprint variable and overlay branch for it |
+| The eruption that ran before the table | Never saved or numbered. It stays on the map until the next eruption starts, as it would without a table | Removing it the moment the table is created (the map would go blank while the program is still running) |
 | Row selection | Included: clicking a completed row calls the existing `setSelectedEruption` | Display-only table, with selection in a later change |
 | Highlighted row | The row of `foregroundEruption` | The row of `selectedEruptionId` only (the erupting or latest row would not be highlighted even though it is the red one on the map) |
 | Old flag table | Blocks stay registered and runnable; they leave the molasses toolbox; the table is no longer rendered | Remove blocks and model now (breaks saved student work that contains them); leave the blocks in the toolbox (students could add blocks with no visible effect) |
@@ -55,16 +57,33 @@ prototype (PR #464) touched all of these; they belong in separate changes.
 ## Data
 
 `Eruption` already has everything a row shows, so the table does not store rows. The store records
-only whether a table exists and which eruption it starts from.
+whether a table exists, and saves eruptions only while one does.
+
+| Situation | Map | Boxes ("Eruption Progress", "Total Area Covered") | Table |
+|---|---|---|---|
+| No table; an eruption runs | That eruption only, in red | No "Run N – " prefix | Empty message |
+| No table; another eruption starts | The earlier eruption disappears; the new one is drawn | No prefix | Empty message |
+| Table is created after an eruption | The earlier eruption stays, in red | No prefix | Header row, no rows |
+| First eruption after the table starts | The earlier eruption disappears | "Run 1 – " | Row 1 |
+| Later eruptions | Earlier runs in gray, the newest in red | "Run N – " | One row per run |
+
+In `src/models/eruption.ts`, `EruptionHistory` is renamed `MultirunEruptions`, and
+`kSingleEruptionId = 0` is the id of an eruption that is not in it.
 
 In `src/stores/lava-simulation-store.ts`:
 
-- Volatile `multirunTableStartId: number | undefined`. Undefined means there is no table.
-- Action `newMultirunTable()` sets it to `eruptionHistory.nextId`. Action `clearMultirunTable()`
-  unsets it, and `reset()` calls that.
-- View `hasMultirunTable`.
-- View `multirunEruptions`: the entries of `orderedEruptions` whose id is at least
-  `multirunTableStartId`.
+- Volatile `hasMultirunTable`. Action `newMultirunTable()` sets it and `clearMultirunTable()` unsets
+  it; `reset()` calls the latter.
+- Volatile `multirunEruptions`: the eruptions begun since the table was created.
+- Volatile `singleEruption`: the latest eruption begun while there was no table.
+- `beginEruption` drops the single eruption and its footprint, then adds the new eruption to
+  `multirunEruptions` if there is a table and otherwise makes it the single eruption.
+- View `orderedMultirunEruptions`: the table's rows.
+- View `completedEruptions`: the finished single eruption, if any, followed by the finished multirun
+  eruptions. The map overlay draws these.
+- `foregroundEruption` is the selected eruption, or else the latest multirun eruption, or else the
+  single eruption. `runNumber` is undefined for the single eruption, so the two boxes show no
+  "Run N – " prefix for it. The box components do not change.
 - View `canSelect(eruption)`: true when the eruption is complete and no eruption is running
   (`currentEruption` is undefined). `setSelectedEruption` already applies this rule inline; it is
   changed to call `canSelect`, so the store and the table share one definition.
@@ -76,11 +95,11 @@ Consequences of deriving the rows:
 - A row appears as soon as `beginEruption` adds the eruption, and its area updates through the
   observable `coveredCells`, with no extra code.
 - When a new eruption replaces an unfinished one, `beginEruption` removes the unfinished eruption
-  from the history, so its row goes too. The replacement reuses the id and takes the same position.
-- The sixth and later eruptions are simply outside the slice. They run, render and can be the
-  foreground eruption, but have no row.
+  from `multirunEruptions`, so its row goes too. The replacement reuses the id and takes the same
+  position.
 - A vog-only simulation creates no eruption, so it adds no row.
-- Eruptions that ran before the block created the table have no row.
+- An eruption that ran before the table was created is never saved: it has no row and no run
+  number, and it leaves the map when the next eruption starts.
 
 ## Block and interpreter
 
@@ -179,11 +198,19 @@ share of the panel:
 
 - Jest, `src/stores/lava-simulation-store.test.ts`:
   - `newMultirunTable`, `clearMultirunTable` and `reset` set and clear the table.
-  - Only eruptions begun after the table was created have rows.
-  - Every eruption begun after the table was created has a row.
+  - Every eruption begun after the table was created has a row, numbered from 1.
+  - Without a table, an eruption is held outside `multirunEruptions`, has no run number, cannot be
+    selected, and is replaced, footprint included, when the next eruption starts.
+  - The eruption that ran before the table was created is not saved or numbered, and is dropped
+    when the next one starts.
   - An unfinished eruption that is replaced leaves no extra row.
   - `eruptionAcres` matches `acresCovered` for the foreground eruption.
   - `canSelect` is true only for a completed eruption while none is running.
+- Jest, new `src/hooks/lava-coder/use-lava-overlay.test.tsx`:
+  - Completed eruptions are stacked oldest first with the foreground eruption on top, and a
+    deselected eruption returns to its place.
+  - A finished single eruption is drawn, removed when the next eruption starts, and replaced by the
+    first multirun eruption.
 - Jest, new `src/components/lava-coder/multirun-table.test.tsx`:
   - The empty message shows without a table and is absent with one.
   - Headers, row count and value formatting.
@@ -212,3 +239,11 @@ Terrain map type:
    turns that eruption red on the map.
 4. A second "Create a multirun data table" block reports the error above.
 5. The Molasses Location starter program runs without error and the tab shows the empty message.
+6. A program with no table block and a repeat-3 loop of eruptions, each with a smaller lava
+   thickness: each eruption replaces the one before, with no gray lava left behind. Both boxes
+   have no run number. The last eruption stays on the map, in red.
+7. A program that runs the lava simulation, creates the table, then runs a repeat-3 loop: when the
+   table block runs, the first eruption is still on the map and the table has no rows. When the
+   loop's first eruption starts, the earlier eruption disappears, the boxes read "Run 1 – ..." and
+   row 1 appears. At the end there are rows 1 to 3, with runs 1 and 2 gray and run 3 red.
+8. Reset, then run the program from step 6 again: no run numbers, and nothing left over.

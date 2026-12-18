@@ -14,6 +14,11 @@ reads one new store view, `completedEruptions`, that covers both kinds.
 
 **Tech Stack:** MobX-State-Tree, React, Jest + Testing Library.
 
+**Names changed during implementation:** `EruptionHistory` became `MultirunEruptions` (the store
+property is `multirunEruptions`), `unsavedEruption` became `singleEruption`, `kUnsavedEruptionId`
+became `kSingleEruptionId`, and the `multirunEruptions` view became `orderedMultirunEruptions`. The
+code blocks below use the earlier names.
+
 **Working rules:** leave each task's changes uncommitted until they have been reviewed. The commit
 steps run only after a go-ahead.
 
