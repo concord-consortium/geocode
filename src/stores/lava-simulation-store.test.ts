@@ -396,8 +396,6 @@ describe("lava simulation store eruptions", () => {
       completeEruptions(eruptionCount);
 
       expect(sim.orderedMultirunEruptions.length).toBe(eruptionCount);
-      expect(sim.orderedMultirunEruptions.map(eruption => eruption.id))
-        .toEqual(sim.orderedMultirunEruptions.map(eruption => eruption.id));
     });
 
     it("keeps one row when an incomplete eruption is replaced", () => {
