@@ -1,6 +1,7 @@
 import { CesiumWidget } from "@cesium/engine";
 import { render } from "@testing-library/react";
 import { observable, runInAction } from "mobx";
+import { kSingleEruptionId } from "../../models/eruption";
 import { EruptionFootprint } from "../../types/lava-coder/lava-coder-types";
 import { useLavaOverlay } from "./use-lava-overlay";
 
@@ -37,14 +38,14 @@ const mockEruptionFootprints = new Map<number, EruptionFootprint>();
 
 // Properties are references so an eruption is the same object wherever it is read
 const mockLavaSimulation = observable({
+  completedEruptions: [] as MockEruption[],
   currentEruption: undefined as MockEruption | undefined,
-  multirunEruptions: { completedEruptions: [] as MockEruption[] },
   foregroundEruption: undefined as MockEruption | undefined,
   lavaWorker: null,
   raster: null
 }, {
+  completedEruptions: observable.ref,
   currentEruption: observable.ref,
-  multirunEruptions: observable.ref,
   foregroundEruption: observable.ref
 });
 
@@ -98,8 +99,8 @@ function LavaOverlay({ viewer }: { viewer: CesiumWidget }) {
   return null;
 }
 
-function completeEruptions(count: number) {
-  const eruptions = Array.from({ length: count }, (_, index) => ({ id: index + 1, residual: 5 }));
+function showCompletedEruptions(ids: number[]) {
+  const eruptions = ids.map(id => ({ id, residual: 5 }));
   eruptions.forEach(({ id }) => {
     mockEruptionFootprints.set(id, {
       bounds: { east: 1, north: 1, south: 0, west: 0 },
@@ -108,7 +109,7 @@ function completeEruptions(count: number) {
     });
   });
   runInAction(() => {
-    mockLavaSimulation.multirunEruptions = { completedEruptions: eruptions };
+    mockLavaSimulation.completedEruptions = eruptions;
     mockLavaSimulation.foregroundEruption = eruptions[eruptions.length - 1];
   });
   return eruptions;
@@ -119,7 +120,7 @@ describe("useLavaOverlay", () => {
     mockEruptionFootprints.clear();
     runInAction(() => {
       mockLavaSimulation.currentEruption = undefined;
-      mockLavaSimulation.multirunEruptions = { completedEruptions: [] };
+      mockLavaSimulation.completedEruptions = [];
       mockLavaSimulation.foregroundEruption = undefined;
     });
   });
@@ -127,7 +128,7 @@ describe("useLavaOverlay", () => {
   it("stacks completed eruptions oldest first, with the foreground eruption on top", () => {
     const { layerOrder, viewer } = makeViewer();
     render(<LavaOverlay viewer={viewer} />);
-    completeEruptions(4);
+    showCompletedEruptions([1, 2, 3, 4]);
 
     expect(layerOrder()).toEqual(["1 background", "2 background", "3 background", "4 foreground"]);
   });
@@ -135,7 +136,7 @@ describe("useLavaOverlay", () => {
   it("returns a deselected eruption to its place among the background eruptions", () => {
     const { finishLoading, layerOrder, viewer } = makeViewer();
     render(<LavaOverlay viewer={viewer} />);
-    const eruptions = completeEruptions(4);
+    const eruptions = showCompletedEruptions([1, 2, 3, 4]);
 
     runInAction(() => mockLavaSimulation.foregroundEruption = eruptions[1]);
     finishLoading();
@@ -144,5 +145,26 @@ describe("useLavaOverlay", () => {
     runInAction(() => mockLavaSimulation.foregroundEruption = eruptions[3]);
     finishLoading();
     expect(layerOrder()).toEqual(["1 background", "2 background", "3 background", "4 foreground"]);
+  });
+
+  it("draws a finished single eruption and removes it when the next eruption starts", () => {
+    const { layerOrder, viewer } = makeViewer();
+    render(<LavaOverlay viewer={viewer} />);
+
+    showCompletedEruptions([kSingleEruptionId]);
+    expect(layerOrder()).toEqual([`${kSingleEruptionId} foreground`]);
+
+    showCompletedEruptions([]);
+    expect(layerOrder()).toEqual([]);
+  });
+
+  it("replaces the single eruption with the first multirun eruption", () => {
+    const { finishLoading, layerOrder, viewer } = makeViewer();
+    render(<LavaOverlay viewer={viewer} />);
+    showCompletedEruptions([kSingleEruptionId]);
+
+    showCompletedEruptions([1]);
+    finishLoading();
+    expect(layerOrder()).toEqual(["1 foreground"]);
   });
 });

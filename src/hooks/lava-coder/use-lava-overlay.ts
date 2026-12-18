@@ -75,12 +75,12 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
     };
 
     const dispose = autorun(() => {
-      const { currentEruption, foregroundEruption, multirunEruptions } = lavaSimulation;
+      const { completedEruptions, currentEruption, foregroundEruption } = lavaSimulation;
       const replacedLayers: (ImageryLayer | null)[] = [];
 
       // Determine the style for each completed eruption.
       const styles = new Map<number, LavaRenderStyle>();
-      multirunEruptions.completedEruptions.forEach(eruption => {
+      completedEruptions.forEach(eruption => {
         styles.set(eruption.id, eruption === foregroundEruption ? "foreground" : "background");
       });
 
@@ -99,7 +99,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
 
       // Add layers for completed eruptions not showing a layer with the correct style.
       let layerAdded = false;
-      multirunEruptions.completedEruptions.forEach(eruption => {
+      completedEruptions.forEach(eruption => {
         const footprint = eruptionFootprints.get(eruption.id);
         const style = styles.get(eruption.id);
         if (completedLayers.has(eruption.id) || !footprint || !style) return;
@@ -109,7 +109,7 @@ export function useLavaOverlay(viewer: CesiumWidget | null) {
         const layer = createLavaLayer(url, footprint.grid, footprint.bounds);
 
         // Insert a background layer below the first eruption with a greater id so they stack properly.
-        const newerBackground = style === "background" && multirunEruptions.completedEruptions.find(other => {
+        const newerBackground = style === "background" && completedEruptions.find(other => {
           return other.id > eruption.id && completedLayers.get(other.id)?.style === "background";
         });
         const newerLayer = newerBackground && completedLayers.get(newerBackground.id)?.layer;
