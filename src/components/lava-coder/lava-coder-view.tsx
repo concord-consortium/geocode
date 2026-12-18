@@ -146,8 +146,13 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeClick({ latitude, longitude, elevation, position });
       setCursor(getRulerModeCursor(position));
     }
-    if (!isLatLongMode && !isRulerMode) selectVentMarkerAt(position);
-  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isRulerMode, selectVentMarkerAt, verticalExaggeration]);
+    if (!isLatLongMode && !isRulerMode) {
+      selectVentMarkerAt(position);
+      // the selection may have changed what a click here would do
+      setCursor(getSelectableEruptionAt(position) != null ? "pointer" : "auto");
+    }
+  }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeClick, isLatLongMode, isRulerMode, selectVentMarkerAt,
+      verticalExaggeration]);
 
   useCesiumMouseEvents(viewer, handleMouseMove, handleClick);
 
