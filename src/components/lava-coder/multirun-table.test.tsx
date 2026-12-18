@@ -16,7 +16,7 @@ const mockLavaSimulation = {
   eruptionAcres: (eruption: MockEruption) => eruption.coveredCells / 2,
   foregroundEruption: undefined as MockEruption | undefined,
   hasMultirunTable: false,
-  multirunEruptions: [] as MockEruption[],
+  orderedMultirunEruptions: [] as MockEruption[],
   setSelectedEruption: jest.fn()
 };
 
@@ -39,7 +39,7 @@ describe("MultirunTable", () => {
     mockLavaSimulation.canSelect.mockImplementation(canSelectCompleted);
     mockLavaSimulation.foregroundEruption = undefined;
     mockLavaSimulation.hasMultirunTable = false;
-    mockLavaSimulation.multirunEruptions = [];
+    mockLavaSimulation.orderedMultirunEruptions = [];
     mockLavaSimulation.setSelectedEruption.mockClear();
   });
 
@@ -64,7 +64,7 @@ describe("MultirunTable", () => {
 
   it("shows one formatted row per eruption, numbered by eruption id", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [makeEruption(3), makeEruption(4, { residual: 10, coveredCells: 3 })];
+    mockLavaSimulation.orderedMultirunEruptions = [makeEruption(3), makeEruption(4, { residual: 10, coveredCells: 3 })];
     render(<MultirunTable />);
 
     const rows = bodyRows();
@@ -78,7 +78,7 @@ describe("MultirunTable", () => {
   it("highlights the foreground eruption's row", () => {
     const eruptions = [makeEruption(1), makeEruption(2)];
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = eruptions;
+    mockLavaSimulation.orderedMultirunEruptions = eruptions;
     mockLavaSimulation.foregroundEruption = eruptions[1];
     render(<MultirunTable />);
 
@@ -91,7 +91,7 @@ describe("MultirunTable", () => {
 
   it("selects a completed eruption when its row or its button is clicked", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2)];
+    mockLavaSimulation.orderedMultirunEruptions = [makeEruption(1), makeEruption(2)];
     render(<MultirunTable />);
 
     const [first, second] = bodyRows();
@@ -106,7 +106,7 @@ describe("MultirunTable", () => {
 
   it("allows no selection of eruptions the store says cannot be selected", () => {
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2, { complete: false })];
+    mockLavaSimulation.orderedMultirunEruptions = [makeEruption(1), makeEruption(2, { complete: false })];
     mockLavaSimulation.canSelect.mockReturnValue(false);
     render(<MultirunTable />);
 
@@ -121,7 +121,7 @@ describe("MultirunTable", () => {
   it("scrolls to the newest row", () => {
     const scrollHeight = jest.spyOn(Element.prototype, "scrollHeight", "get").mockReturnValue(500);
     mockLavaSimulation.hasMultirunTable = true;
-    mockLavaSimulation.multirunEruptions = [makeEruption(1), makeEruption(2), makeEruption(3)];
+    mockLavaSimulation.orderedMultirunEruptions = [makeEruption(1), makeEruption(2), makeEruption(3)];
     render(<MultirunTable />);
 
     expect(screen.getByRole("table").parentElement?.scrollTop).toBe(500);

@@ -38,13 +38,13 @@ const mockEruptionFootprints = new Map<number, EruptionFootprint>();
 // Properties are references so an eruption is the same object wherever it is read
 const mockLavaSimulation = observable({
   currentEruption: undefined as MockEruption | undefined,
-  eruptionHistory: { completedEruptions: [] as MockEruption[] },
+  multirunEruptions: { completedEruptions: [] as MockEruption[] },
   foregroundEruption: undefined as MockEruption | undefined,
   lavaWorker: null,
   raster: null
 }, {
   currentEruption: observable.ref,
-  eruptionHistory: observable.ref,
+  multirunEruptions: observable.ref,
   foregroundEruption: observable.ref
 });
 
@@ -108,7 +108,7 @@ function completeEruptions(count: number) {
     });
   });
   runInAction(() => {
-    mockLavaSimulation.eruptionHistory = { completedEruptions: eruptions };
+    mockLavaSimulation.multirunEruptions = { completedEruptions: eruptions };
     mockLavaSimulation.foregroundEruption = eruptions[eruptions.length - 1];
   });
   return eruptions;
@@ -119,7 +119,7 @@ describe("useLavaOverlay", () => {
     mockEruptionFootprints.clear();
     runInAction(() => {
       mockLavaSimulation.currentEruption = undefined;
-      mockLavaSimulation.eruptionHistory = { completedEruptions: [] };
+      mockLavaSimulation.multirunEruptions = { completedEruptions: [] };
       mockLavaSimulation.foregroundEruption = undefined;
     });
   });

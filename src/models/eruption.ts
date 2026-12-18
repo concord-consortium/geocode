@@ -1,5 +1,8 @@
 import { types } from "mobx-state-tree";
 
+// The id of the single eruption before a multirun table is set up. Multirun eruption ids count up from 1.
+export const kSingleEruptionId = 0;
+
 export const Eruption = types.model("Eruption", {
   complete: false,
   coveredCells: 0,
@@ -31,7 +34,7 @@ export interface EruptionSettings {
   ventLongitude: number;
 }
 
-export const EruptionHistory = types.model("EruptionHistory", {
+export const MultirunEruptions = types.model("MultirunEruptions", {
   eruptions: types.map(Eruption)
 })
 .views(self => ({
@@ -68,4 +71,4 @@ export const EruptionHistory = types.model("EruptionHistory", {
   }
 }));
 
-export type EruptionHistoryType = typeof EruptionHistory.Type;
+export type MultirunEruptionsType = typeof MultirunEruptions.Type;

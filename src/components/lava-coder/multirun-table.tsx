@@ -39,7 +39,7 @@ const MultirunTableRow = observer(function MultirunTableRow_({ eruption }: IMult
 
 const MultirunTableContent = observer(function MultirunTableContent_() {
   const scrollerRef = useRef<HTMLDivElement>(null);
-  const rowCount = lavaSimulation.multirunEruptions.length;
+  const rowCount = lavaSimulation.orderedMultirunEruptions.length;
 
   // Keep the newest row in view as eruptions are added
   useEffect(() => {
@@ -69,7 +69,7 @@ const MultirunTableContent = observer(function MultirunTableContent_() {
           </tr>
         </thead>
         <tbody>
-          {lavaSimulation.multirunEruptions.map(eruption => (
+          {lavaSimulation.orderedMultirunEruptions.map(eruption => (
             <MultirunTableRow key={eruption.id} eruption={eruption} />
           ))}
         </tbody>
