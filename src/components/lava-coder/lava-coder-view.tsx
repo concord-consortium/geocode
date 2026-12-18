@@ -11,6 +11,7 @@ import { useLavaOverlay } from "../../hooks/lava-coder/use-lava-overlay";
 import { useRulerMode } from "../../hooks/lava-coder/use-ruler-mode";
 import { useShowWindPattern } from "../../hooks/lava-coder/use-show-wind-pattern";
 import { useTerrainProvider } from "../../hooks/lava-coder/use-terrain-provider";
+import { useVentMarkers } from "../../hooks/lava-coder/use-vent-markers";
 import { useVerticalExaggeration } from "../../hooks/lava-coder/use-vertical-exaggeration";
 import { useVog } from "../../hooks/lava-coder/use-vog";
 import { useWorldImagery } from "../../hooks/lava-coder/use-world-imagery";
@@ -67,6 +68,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
 
   const { replaceBaseLayer } = useWorldImagery();
 
+  const { getVentMarkerAt, selectVentMarkerAt } = useVentMarkers({ viewer });
   useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
@@ -119,8 +121,10 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       _cursor = getRulerModeCursor(position);
       handleRulerModeMouseMove({ latitude, longitude, elevation, position });
     }
+    // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
+    if (!isLatLongMode && !isRulerMode && getVentMarkerAt(position)) _cursor = "pointer";
     setCursor(_cursor);
-  }, [getRulerModeCursor, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
+  }, [getRulerModeCursor, getVentMarkerAt, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
 
   const setLatLongPoint = useCallback((latLong: ILatLongElevation) => {
     uiStore.setLatLongPoint(latLong.latitude, latLong.longitude, latLong.elevation);
@@ -142,7 +146,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       handleRulerModeClick({ latitude, longitude, elevation, position });
       setCursor(getRulerModeCursor(position));
     }
-  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isRulerMode, verticalExaggeration]);
+    if (!isLatLongMode && !isRulerMode) selectVentMarkerAt(position);
+  }, [getRulerModeCursor, handleRulerModeClick, isLatLongMode, isRulerMode, selectVentMarkerAt, verticalExaggeration]);
 
   useCesiumMouseEvents(viewer, handleMouseMove, handleClick);
 
