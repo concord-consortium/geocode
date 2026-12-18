@@ -38,8 +38,7 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
     };
 
     const dispose = autorun(() => {
-      const { eruptionHistory, foregroundEruption } = lavaSimulation;
-      const eruptions = eruptionHistory.orderedEruptions;
+      const { eruptions, foregroundEruption } = lavaSimulation;
       const markers = getVentMarkers(eruptions, foregroundEruption?.id);
 
       removeMarkers();
@@ -81,10 +80,10 @@ export function useVentMarkers({ viewer }: IUseVentMarkersProps) {
   // Returns the id of the eruption a click on the marker would select, if a click would change the selection.
   // Like setSelectedEruption, it allows only a complete eruption, and none while one is erupting.
   const getSelectableEruption = useCallback((marker?: IVentMarker) => {
-    const { currentEruption, foregroundEruption } = lavaSimulation;
+    const { canSelect, currentEruption, foregroundEruption } = lavaSimulation;
     if (!marker || currentEruption) return undefined;
     const id = getClickedEruptionId(marker.eruptionIds, foregroundEruption?.id);
-    return id !== foregroundEruption?.id && eruptionsById.current.get(id)?.complete ? id : undefined;
+    return id !== foregroundEruption?.id && canSelect(eruptionsById.current.get(id)) ? id : undefined;
   }, []);
 
   const getSelectableEruptionAt = useCallback((position: Cartesian2) => {

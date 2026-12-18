@@ -78,10 +78,9 @@ export const LavaSimulationStore = types
     get cellArea() {
       return (self.raster?.header.cellsize ?? 60) ** 2; // Default cell size is 60 meters
     },
-    // The eruptions whose finished lava is drawn on the map, oldest first
-    get completedEruptions() {
-      const single = self.singleEruption?.complete ? [self.singleEruption] : [];
-      return [...single, ...self.multirunEruptions.completedEruptions];
+    get eruptions() {
+      const single = self.singleEruption ? [self.singleEruption] : [];
+      return [...single, ...self.multirunEruptions.orderedEruptions];
     },
     get orderedMultirunEruptions() {
       return self.multirunEruptions.orderedEruptions;
@@ -91,6 +90,10 @@ export const LavaSimulationStore = types
     }
   }))
   .views((self) => ({
+    // The eruptions whose finished lava is drawn on the map, oldest first
+    get completedEruptions() {
+      return self.eruptions.filter(eruption => eruption.complete);
+    },
     eruptionAcres(eruption?: EruptionType) {
       return (eruption?.coveredCells ?? 0) * self.cellArea / kSquareMetersPerAcre;
     },
