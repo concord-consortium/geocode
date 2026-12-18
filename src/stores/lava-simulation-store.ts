@@ -174,9 +174,7 @@ export const LavaSimulationStore = types
     beginEruption() {
       const incompleteEruption = self.currentEruption;
       self.currentEruption = undefined;
-      if (incompleteEruption && incompleteEruption !== self.singleEruption) {
-        self.multirunEruptions.removeEruption(incompleteEruption.id);
-      }
+      if (incompleteEruption) self.multirunEruptions.removeEruption(incompleteEruption.id);
       self.singleEruption = undefined;
       eruptionFootprints.delete(kSingleEruptionId);
       self.selectedEruptionId = undefined;

@@ -16,8 +16,7 @@ interface IUseVentMarkersProps {
   viewer: CesiumWidget | null;
 }
 /**
- * Marks the vent of each eruption in the eruption history. The foreground eruption's marker is opaque, and the
- * others are faded. The markers go away when the model resets and clears the eruption history.
+ * Marks the vent of each eruption. The foreground eruption's marker is opaque, and the others are faded.
  * Clicking a marker makes one of its eruptions the selected eruption.
  */
 export function useVentMarkers({ viewer }: IUseVentMarkersProps) {

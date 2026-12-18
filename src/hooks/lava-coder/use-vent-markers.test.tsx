@@ -102,7 +102,7 @@ describe("useVentMarkers", () => {
     ]);
   });
 
-  it("removes the markers when the eruption history is cleared, and on unmount", () => {
+  it("removes the markers when the eruptions are cleared, and on unmount", () => {
     const { unmount } = renderHook();
     update({ eruptions: [eruption(1, 19.4, -155.3)] });
     expect(entities.length).toBe(1);
