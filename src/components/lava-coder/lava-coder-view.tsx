@@ -69,6 +69,8 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const { replaceBaseLayer } = useWorldImagery();
 
   const { getSelectableEruptionAt, selectVentMarkerAt } = useVentMarkers({ viewer });
+  // while true, the pointer cursor replaces the default cursor
+  const [isOverVentMarker, setIsOverVentMarker] = useState(false);
   useFlagLocations({ viewer });
   useVerticalExaggeration(viewer, verticalExaggeration);
 
@@ -121,9 +123,9 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
       _cursor = getRulerModeCursor(position);
       handleRulerModeMouseMove({ latitude, longitude, elevation, position });
     }
-    // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
-    if (!isLatLongMode && !isRulerMode && getSelectableEruptionAt(position) != null) _cursor = "pointer";
     setCursor(_cursor);
+    // Ruler and Lat/Long modes keep their clicks, so a vent marker is only clickable outside them
+    setIsOverVentMarker(!isLatLongMode && !isRulerMode && getSelectableEruptionAt(position) != null);
   }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeMouseMove, isLatLongMode, isRulerMode]);
 
   const setLatLongPoint = useCallback((latLong: ILatLongElevation) => {
@@ -149,7 +151,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     if (!isLatLongMode && !isRulerMode) {
       selectVentMarkerAt(position);
       // the selection may have changed what a click here would do
-      setCursor(getSelectableEruptionAt(position) != null ? "pointer" : "auto");
+      setIsOverVentMarker(getSelectableEruptionAt(position) != null);
     }
   }, [getRulerModeCursor, getSelectableEruptionAt, handleRulerModeClick, isLatLongMode, isRulerMode, selectVentMarkerAt,
       verticalExaggeration]);
@@ -178,7 +180,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     uiStore.clearLatLongPoint();
   }
 
-  const containerStyle: React.CSSProperties = { width, height, margin, cursor };
+  const containerStyle: React.CSSProperties = { width, height, margin, cursor: isOverVentMarker ? "pointer" : cursor };
 
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
