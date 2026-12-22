@@ -19,6 +19,27 @@ CODAP's own migration is planned separately. It appears here only where it shape
   than it sounds. GeoCode uses eleven of its components, each a thin wrapper over a Leaflet
   call. CODAP uses little more than the map container, a tile layer and the hook that returns the
   map.
+- **A better fit.** The license and React 18 are reasons to leave react-leaflet. They are not the
+  main benefit. A like-for-like replacement, with the same component for each layer, would have
+  been the shortest path, and it would have kept the parts of react-leaflet that fit these apps
+  poorly. cc-map is designed around how they work instead:
+  - **The map's state is observable.** Center, zoom, bounds and size are MobX values. A layer, a
+    tool or a component that reads one is updated when it changes, with no event listeners to
+    add and remove, and nothing else re-renders.
+  - **Layers are functions over state, not JSX.** In react-leaflet each shape is a React component,
+    so a change to one value re-renders and reconciles the whole map. That is the cause of
+    GeoCode's slow tool dragging. A reaction that updates only the shapes that changed does the
+    same job without React.
+  - **One model for pointer input.** Tools get mouse, touch and pen through the same events, with
+    the map's own dragging and zooming held off while a tool is in use. Today each GeoCode tool
+    arranges that for itself.
+  - **It can be adopted in steps.** cc-map wraps a Leaflet map that something else created, so an
+    app can move one layer at a time while the rest still runs on react-leaflet.
+  - **It carries what the apps would otherwise each write:** resize handling, panes in a set
+    order, base maps with their attribution.
+
+  A survey of Concord's other react-leaflet apps points the same way. Each has written its own
+  canvas layer, control or marker wrapper to get past react-leaflet's component model.
 - **Coupling.** Leaflet calls are spread through GeoCode's map component, its layers and its drawing
   tools. A small API of our own between an app and Leaflet makes the map code easier to test and
   easier to change.
@@ -57,11 +78,12 @@ CODAP's own migration is planned separately. It appears here only where it shape
 
 ## Constraints
 
-- **React 17 through 19.** GeoCode adopts cc-map while still on React 17.0.2; CODAP is on React
-  18.3.1. The React parts of cc-map use nothing newer than React 17, and must be safe under React
-  18's strict-mode double mount.
-- **Peer dependencies, not bundled:** `react` (`^17 || ^18 || ^19`, optional for the core entry
-  point), `mobx` (`^6`) and `leaflet` (`^1.9`). Both apps are on MobX 6.16 and Leaflet 1.9.4.
+- **React 16.8 through 19.** GeoCode adopts cc-map while still on React 17.0.2; CODAP is on React
+  18.3.1. The React parts of cc-map use nothing newer than React 16.8, the first release with
+  hooks, and must be safe under React 18's strict-mode double mount. The lower bound is there for
+  the seismic explorer, which is on React 16.8.
+- **Peer dependencies, not bundled:** `react` (`^16.8 || ^17 || ^18 || ^19`, optional for the core
+  entry point), `mobx` (`^6`) and `leaflet` (`^1.9`). Both apps are on MobX 6.16 and Leaflet 1.9.4.
   cc-map's types refer to Leaflet's, so `@types/leaflet` (`^1.9`) is an optional peer for
   TypeScript consumers.
 - **No decorators** in cc-map's source. Use `makeObservable` with an annotations map, so consumers
@@ -79,11 +101,11 @@ CODAP's own migration is planned separately. It appears here only where it shape
 
 | Decision | Choice | Alternatives considered |
 |---|---|---|
-| How to get off react-leaflet | A shared MIT library, cc-map, used by both apps | **Upgrade react-leaflet**: needs React 18 first and takes on the Hippocratic License. **Keep or fork react-leaflet 2** (MIT): keeps the JSX-layer model that causes GeoCode's re-render problems, and does nothing for CODAP. **A GeoCode-only wrapper**: CODAP would write the same code again. **Another map engine**: far more work, no benefit asked for |
+| How to get off react-leaflet | A shared MIT library, cc-map, used by both apps | **Upgrade react-leaflet**: needs React 18 first and takes on the Hippocratic License. **Keep or fork react-leaflet 2** (MIT): keeps the JSX-layer model that causes GeoCode's re-render problems, and does nothing for CODAP. **A GeoCode-only wrapper**: CODAP would write the same code again. **A like-for-like replacement** with react-leaflet's component API: the shortest path, but it keeps the JSX-layer model and gives the apps nothing they don't have today. **Another map engine**: far more work, no benefit asked for |
 | What cc-map's view state covers | Mirror only: center, zoom, bounds, size and the moving and zooming flags, live and settled | **Also take CODAP's `adjustMapView`** and its "has Leaflet finished?" tracking. Rejected for now because its timing heuristics exist to serve CODAP's undo coalescing. Revisit if GeoCode turns out to need the same tracking; it would move in as configuration |
 | How much of Leaflet's map API cc-map wraps | The operations most clients of such a library would use: view changes, limits, conversions, interactions, panes, base map, pointer events | **Wrap nothing**: every app keeps calling Leaflet for routine work, so coupling isn't reduced. **Wrap everything**: a large API with no second user for most of it |
-| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that imports the Leaflet library | **Keyed shape layers in cc-map**: only GeoCode would use them today (CODAP wouldn't), so the API would be designed around one app. GeoCode's layer code is written against cc-map's map object, so it can move later if a second client appears |
-| A reusable overlay layer for canvases and elements an app draws over the map | Later extension | **In the first version**: GeoCode doesn't need it, and adopting it changes how an app renders, which is separate work |
+| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that imports the Leaflet library | **Keyed shape layers in cc-map**: GeoCode is the only app scheduled to use them, so the API would be designed around one app. Other Concord apps draw markers, polylines and polygons through react-leaflet and would be natural clients if they moved to cc-map, so GeoCode's layer code is written against cc-map's map object and can move later |
+| A reusable overlay layer for canvases and elements an app draws over the map | Later extension, and the first one to build | **In the first version**: GeoCode doesn't need it, and adopting it changes how an app renders, which is separate work. Several Concord apps have each built their own, so it is the most widely shared need after the core |
 | Base map definitions | cc-map ships Esri's oceans, topo and streets definitions (URL and attribution text) | **Each app keeps its own**: both apps use the same World Topo Map service, and the attribution text must match what the service reports |
 | GeoCode's layers | Plain functions that take the map and the stores and return a dispose function | **React components that render nothing**: needs React to test, and invites reading component state during render |
 | GeoCode's drawing tools | One tool manager that owns the active tool, dragging, cursor and pointer listeners | **Each tool manages itself**, as today: several owners of the same map state |
@@ -247,11 +269,13 @@ interface CCBaseMap {
   attributionPrefix?: string;  // HTML; added to the attribution control's prefix
   minZoom?: number; maxZoom?: number;
   pane?: string;
+  options?: L.TileLayerOptions // anything else Leaflet's tile layer accepts, such as subdomains
 }
 setBaseMap(definition: CCBaseMap | null): void
 ```
 
 - `setBaseMap` replaces the current base tile layer; `null` removes it.
+- `options` is passed to Leaflet's tile layer unchanged. The named fields win where both are given.
 - `attribution` goes on the tile layer, so Leaflet shows it in the attribution control.
 - `attributionPrefix` goes in the control's prefix, after Leaflet's default prefix and separated
   from it the way Leaflet separates the prefix from the attributions. Leaflet doesn't export that
@@ -359,8 +383,8 @@ that remain.
   order; base map replacement and prefix restoration; listener removal on dispose and on `destroy`;
   `destroy` leaves the Leaflet map usable by default and removes it with `ownsMap`.
 - `CCMapHost`: children appear inside the Leaflet container after the map exists; unmount destroys
-  the map; strict-mode double mount leaves one live map; the tests run against React 17, 18
-  and 19.
+  the map; strict-mode double mount leaves one live map; the tests run against React 16.8,
+  17, 18 and 19.
 
 ### Later extensions
 
@@ -370,12 +394,22 @@ These are not in the first version. The first version must not make them harder.
   a pan, is transformed during zoom animation, and calls back to redraw when the view settles. It
   is for clients that draw their own canvas or elements over the map and would otherwise have to
   reposition them on every move event. The first version already supplies what this builds on:
-  panes in a set order, live view state and children in the map container.
+  panes in a set order, live view state and children in the map container. This is the extension
+  to build first. A survey of Concord's repositories found four apps that have each written their
+  own: CODAP, the hurricane model, the seismic explorer and dst. CODAP's and the hurricane
+  model's are the ones to start from.
+- **Hover.** `pointermove` reports only moves during a press. An app that needs the pointer's
+  position while nothing is pressed, as the hurricane model does, listens on the Leaflet map for
+  now.
+- **React content in a map corner.** A component that renders its children inside a Leaflet
+  control, so that they sit in a corner of the map and stack with Leaflet's own controls. The
+  hurricane model has one.
 - **Change-completion tracking.** CODAP's `adjustMapView` debounces and times out to decide when
   Leaflet has finished responding to a programmatic change. If a second client needs that, it moves
   into cc-map with its delays as configuration.
 - **Shape layers.** GeoCode's keyed shape layers (below) could move into cc-map if another client
-  wants them.
+  wants them. The hurricane model, the seismic explorer and dst all draw markers, polylines or
+  polygons through react-leaflet components today.
 
 ## Part 2: GeoCode's migration
 
