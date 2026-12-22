@@ -1,7 +1,5 @@
 import Leaflet from "leaflet";
 
-import "leaflet-kmz";
-
 import { inject, observer } from "mobx-react";
 import { BaseComponent } from "../base";
 import "../../css/custom-leaflet-icons.css";
