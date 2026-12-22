@@ -536,7 +536,12 @@ interface PathStyle { stroke?: boolean; color?: string; weight?: number; opacity
   Today's point and region tools get around the same problem by following the pointer with a map
   mousemove listener; that goes away.
 - **Icons.** The shape layer builds Leaflet icons from `IconSpec` and caches them by content.
-  `src/components/icons.ts` changes from building Leaflet icons to returning `IconSpec` values.
+  The functions in `src/components/icons.ts` change from building Leaflet icons to returning
+  `IconSpec` values, each in the step that moves the code using it, because a react-leaflet marker
+  still needs a Leaflet icon: the volcano, marker, city and sample icons in step 3, the
+  deformation label icon in step 4, and the tools' circle and lat/long icons in step 5. `divIcon`
+  serves both the city markers and the ruler, so it keeps a form that returns a Leaflet icon until
+  the second of steps 3 and 5 lands.
 - **Data, not Leaflet options.** A click handler closes over whatever it needs, such as a station
   id. Nothing is passed through Leaflet layer options.
 
@@ -700,13 +705,13 @@ Each step is its own pull request and leaves the app working.
 | 0 | Nothing. Independent of the rest | The unused leaflet-kmz import and dependency | Seismic deformation still displays |
 | 1 | The cc-map dependency, with its entry in Jest's list of ESM packages; `GeoCodeMap`, the shape layer, `startMap`, the ESLint rule; `MapComponent` wraps its map in a `CCMap`; cc-map's plain types in `coordinateSpaceConversion.ts` | The two `forceUpdate` calls; `getMapScale` and `getScreenPointFromLatLng` in favor of the map class; the leftovers listed under [Left to the builder](#left-to-the-builder) | Both units open, pan and zoom as before; the scale control tracks the map; Seismic opens correctly from the `unit` URL parameter |
 | 2 | The tephra contours layer and its pure contour function | `MapTephraThicknessLayer` | Contours match before and after for the same eruption; markers and tools still draw over the contours; count recalculations during a cross-section drag, before and after |
-| 3 | The Tephra markers layer; `icons.ts` returns icon specs | Inline marker JSX in `MapComponent` | Markers, icons and name popups |
-| 4 | The GPS stations and deformation layers | Their two react-leaflet components | Station selection and stacking; arrows across zooms; deformation labels update on zoom after switching units several times |
-| 5 | The tool manager and four tools | The four draw-layer components; `MapComponent`'s dragging prop and region click handler; the Cypress helper that draws a cross-section with mouse events, which nothing calls | Each tool draws, including a cross-section and a ruler line started on top of the tephra, and a point and a region placed over the Seismic deformation triangles; the map doesn't pan while drawing and pans again afterward; endpoint dragging updates lines and measurements |
+| 3 | The Tephra markers layer; its icon functions return icon specs | Inline marker JSX in `MapComponent` | Markers, icons and name popups |
+| 4 | The GPS stations and deformation layers; the deformation label icon returns an icon spec | Their two react-leaflet components | Station selection and stacking; arrows across zooms; deformation labels update on zoom after switching units several times |
+| 5 | The tool manager and four tools; their icon functions return icon specs | The four draw-layer components; `MapComponent`'s dragging prop and region click handler; the Cypress helper that draws a cross-section with mouse events, which nothing calls | Each tool draws, including a cross-section and a ruler line started on top of the tephra, and a point and a region placed over the Seismic deformation triangles; the map doesn't pan while drawing and pans again afterward; endpoint dragging updates lines and measurements |
 | 6 | `CCMapHost`, `applyScenario`, base map with attribution, scale control | react-leaflet and its types; the remaining ESLint exceptions; the `dependencies-notes.md` entries | Everything above, plus attribution and re-centering; after switching units in either direction, the map is centered on the new scenario with that scenario's zoom limits, including a switch from Seismic to Tephra made while zoomed in past Tephra's maximum (zoom 11 or 12) |
 
-Steps 3 and 4 may share a pull request. Step 5 needs step 1 and, for its marker icons, the icon
-specs from step 3.
+Steps 3 and 4 may share a pull request. Step 5 needs only step 1, so it can land before or after
+steps 2 to 4.
 
 ### Problems the migration fixes
 
