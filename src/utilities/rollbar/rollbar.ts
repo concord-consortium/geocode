@@ -10,12 +10,13 @@ export function getRollbar(): IRollbar | undefined {
   return (window as { Rollbar?: IRollbar }).Rollbar;
 }
 
-// Records the unit with each error, to show which simulation it came from
+// Records the unit (Tephra, Seismic or LavaCoder) with each error
 export function setRollbarUnit(unit: string) {
   getRollbar()?.configure({ payload: { geocode: { unit } } });
 }
 
-// Cesium catches an error in its render loop and shows a panel, so Rollbar wouldn't otherwise see it
+// Cesium catches an error in a scene's update or render pass and shows a panel, so Rollbar wouldn't
+// otherwise see it
 export function reportRenderError(error: unknown) {
   getRollbar()?.error("Cesium render error", error);
 }

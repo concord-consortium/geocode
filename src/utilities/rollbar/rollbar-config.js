@@ -17,7 +17,7 @@ function getRollbarSettings(location) {
   } else if (/^models-resources\.concord\.org$/i.test(host) && /^\/geocode-app(\/|$)/.test(location.pathname)) {
     path = location.pathname.replace(/^\/geocode-app/, "");
   }
-  // the `rollbar` url parameter is only honored on Concord hosts and localhost, so that other copies
+  // the `rollbar` URL parameter is only honored on Concord hosts and localhost, so that other copies
   // of GeoCode (e.g. forks) can't send errors to Concord's Rollbar project
   var isTrustedHost = /(^|\.)concord\.org$/i.test(host) || host === "localhost" || host === "127.0.0.1";
   var branchMatch = /^\/branch\/([^/]+)\//.exec(path || "");
@@ -31,7 +31,7 @@ function getRollbarSettings(location) {
   }
   var isDefaultEnabled = !!environment;
 
-  // The `rollbar` url parameter overrides the default, e.g. to test Rollbar on a branch build.
+  // The `rollbar` URL parameter overrides the default, e.g. to test Rollbar on a branch build.
   // "false", "no" and "0" turn Rollbar off, anything else (including no value) turns it on, last one wins.
   var rollbarParam;
   var searchParts = isTrustedHost ? location.search.replace(/^\?/, "").split("&") : [];
@@ -51,15 +51,16 @@ function getRollbarSettings(location) {
 
   return {
     enabled: rollbarParam === undefined ? isDefaultEnabled : rollbarParam,
-    // builds that only report errors because of the `rollbar` url parameter are "development"
+    // builds that only report errors because of the `rollbar` URL parameter are "development"
     environment: isDefaultEnabled ? environment : "development"
   };
 }
 
 /*
  * Returns true when every frame of a stack trace is at line 1 of the page itself. That is the mark of a
- * script injected into the page from outside (by a browser, an extension or a web view), not of GeoCode's
- * code, which runs from its bundles. `pageUrl` is the page's address without its hash.
+ * script injected into the page from outside (by a browser, an extension or a web view). GeoCode's app
+ * code runs from its bundles; its only scripts in the page are the short setup scripts in index.html.
+ * `pageUrl` is the page's address without its hash.
  */
 function isInjectedScriptError(stack, pageUrl) {
   if (typeof stack !== "string") return false;
@@ -103,7 +104,7 @@ function getRollbarConfig(location, build) {
     enabled: settings.enabled,
     captureUncaught: true,
     captureUnhandledRejections: true,
-    // GeoCode is used by students; don't record IP addresses or the values typed into inputs
+    // GeoCode is used by students; record only an anonymized IP address, and no values typed into inputs
     captureIp: "anonymize",
     scrubTelemetryInputs: true,
     ignoreBrowserExtensions: true,
@@ -133,7 +134,7 @@ function getRollbarConfig(location, build) {
       },
       client: {
         javascript: {
-          // git commit SHA, for GitHub links; see webpack.config.js
+          // git commit SHA, which selects the source map and the commit for GitHub links; see webpack.config.js
           code_version: build.codeVersion,
           // Rollbar downloads the source maps, which are deployed next to the bundles
           source_map_enabled: true

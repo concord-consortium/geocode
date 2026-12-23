@@ -15,12 +15,13 @@
     <!--
       V8 (Chrome, Edge) keeps only 10 stack frames by default, which can cut off the caller of a
       reported error. Set before any other script so it applies to every error the page creates.
+      Safari's default of 100 is left as it is.
     -->
     <script>
-      Error.stackTraceLimit = 50;
+      if (Error.stackTraceLimit < 50) Error.stackTraceLimit = 50;
     </script>
     <!-- Rollbar error reporting - must come before other scripts so it can catch their errors -->
-    <!-- This script uses ES5 syntax so it runs on older browsers. See webpack.config.js. -->
+    <!-- This script uses ES5 syntax so it runs on older browsers. webpack.config.js assembles it. -->
     <script>
       <%= htmlWebpackPlugin.options.templateParameters.ROLLBAR_SCRIPT %>
     </script>

@@ -215,6 +215,9 @@ export default typescriptEslint.config(
       "no-var": "off",
       "object-shorthand": "off",
       "prefer-const": "off",
+      "prefer-object-spread": "off",
+      "prefer-rest-params": "off",
+      "prefer-spread": "off",
       // ES5 requires a catch clause to name its error
       "@typescript-eslint/no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }]
     }

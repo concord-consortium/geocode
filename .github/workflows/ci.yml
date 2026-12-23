@@ -100,9 +100,11 @@ jobs:
           topBranches: |
             ["master"]
       # Without this, Rollbar fetches a build's source map the first time it sees an error from that build,
-      # which leaves that first error with minified stack frames. Only the builds that report errors by
-      # default need it (see src/utilities/rollbar/rollbar-config.js). GeoCode is served from two hosts,
-      # and Rollbar matches a source map to a stack frame by the script's full URL.
+      # which leaves that first error with minified stack frames. Only master and tagged builds need it:
+      # the master build reports errors, and production loads its scripts from a tagged build (see
+      # src/utilities/rollbar/rollbar-config.js). GeoCode is served from two hosts, and Rollbar matches a
+      # source map to a stack frame by the script's full URL. The files are already deployed by now, so a
+      # failed request is a warning and doesn't fail the job.
       - name: Have Rollbar fetch the source maps
         if: github.ref_type == 'tag' || github.ref_name == 'master'
         env:
@@ -110,12 +112,18 @@ jobs:
           DEPLOY_PATH: ${{ github.ref_type == 'tag' && format('version/{0}', github.ref_name) || 'branch/master' }}
         run: |
           for script in dist/assets/app.*.js; do
+            if [ ! -e "$script" ]; then
+              echo "::warning::No app script in dist/assets, so Rollbar wasn't asked to fetch a source map"
+              continue
+            fi
             for base in https://models-resources.concord.org/geocode-app https://geocode-app.concord.org; do
-              # the version must be the commit SHA, to match the code version the build reports
+              url="$base/$DEPLOY_PATH/assets/$(basename "$script")"
+              # the version is the code version the build reports (see webpack.config.js)
               curl --fail-with-body --silent --show-error https://api.rollbar.com/api/1/sourcemap/download \
                 --form-string access_token="$ROLLBAR_ACCESS_TOKEN" \
                 --form-string version="$GITHUB_SHA" \
-                --form-string minified_url="$base/$DEPLOY_PATH/assets/$(basename "$script")"
+                --form-string minified_url="$url" \
+                || echo "::warning::Rollbar didn't accept the source map request for $url"
               echo
             done
           done

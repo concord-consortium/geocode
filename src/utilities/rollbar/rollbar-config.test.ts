@@ -37,6 +37,10 @@ describe("getRollbarSettings", () => {
     `${res}/report-item/`,
     `${res}/unknown`,
     `${res}/index-some-feature.html`,
+    // paths that only resemble the master build's
+    `${res}/branch/master`,
+    `${res}/branch/master-2/`,
+    `${res}/branch/some-feature/master/`,
     // another project on the shared host
     "https://models-resources.concord.org/other-app/",
     "https://models-resources.concord.org/geocode-application/",
@@ -47,11 +51,15 @@ describe("getRollbarSettings", () => {
     "https://example.com/",
     "https://example.com/?rollbar",
     "https://geocode-app.concord.org.example.com/?rollbar=true",
+    "https://notconcord.org/?rollbar",
     // the `rollbar` parameter turns reporting off
     `${res}/?rollbar=false`,
     `${res}/?rollbar=0`,
     `${res}/?rollbar=no`,
     `${res}/?rollbar=FALSE`,
+    // the value is URL-decoded
+    `${res}/?rollbar=%66alse`,
+    `${res}/?rollbar=%30`,
     // the last `rollbar` parameter wins
     `${res}/branch/some-feature/?rollbar=true&rollbar=false`
   ])("doesn't report errors from %s", url => {
@@ -64,6 +72,10 @@ describe("getRollbarSettings", () => {
     `${res}/version/v3.3.2/index.html?unit=Tephra&rollbar`,
     "http://localhost:8080/?rollbar=true",
     "http://127.0.0.1:8080/?unit=Seismic&rollbar",
+    // a subdomain of concord.org
+    "https://staging.concord.org/geocode/?rollbar",
+    // a value that contains "="
+    "http://localhost:8080/?rollbar=a=false",
     // a malformed value counts as on
     "http://localhost:8080/?rollbar=%E0%A4%A",
     // the last `rollbar` parameter wins
@@ -87,7 +99,9 @@ describe("isInjectedScriptError", () => {
     // Chrome
     `Error: x\n    at <anonymous> (${page}:1:5)\n    at ${page}:1:99`,
     // Firefox
-    `@${page}:1:10\n@${page}:1:42`
+    `@${page}:1:10\n@${page}:1:42`,
+    // trailing whitespace
+    `global code@${page}:1:10  \n`
   ])("is true when every frame is at line 1 of the page: %s", stack => {
     expect(isInjectedScriptError(stack, page)).toBe(true);
   });
@@ -116,7 +130,7 @@ describe("getRollbarConfig", () => {
   const injected = Object.assign(new Error("x"), { stack: `global code@${page}:1:10` });
 
   it("configures Rollbar for a page that reports", () => {
-    expect(config).toMatchObject({
+    expect(config).toEqual({
       accessToken:
         "fe910b4b9d234c97b2fcec94bd13c48e03c240f53625cb71722720838f8eb764f7343b2d81a1d10aa28cf95f25d2c3eb",
       enabled: true,
@@ -130,6 +144,7 @@ describe("getRollbarConfig", () => {
       itemsPerMinute: 10,
       maxItems: 20,
       ignoredMessages: ["ResizeObserver loop"],
+      checkIgnore: expect.any(Function),
       payload: {
         environment: "production",
         geocode: { version: "3.3.2" },
@@ -137,6 +152,12 @@ describe("getRollbarConfig", () => {
         client: { javascript: { code_version: "abc123", source_map_enabled: true } }
       }
     });
+  });
+
+  it("reports to the development environment when the rollbar parameter turns it on", () => {
+    const development = getRollbarConfig(new URL("http://localhost:8080/?rollbar"), build);
+    expect(development.enabled).toBe(true);
+    expect(development.payload.environment).toBe("development");
   });
 
   it("is disabled for a page that doesn't report", () => {
@@ -172,9 +193,12 @@ describe("getRollbarConfig", () => {
     expect(config.checkIgnore(true, [], itemWith(frame(framePage, 1), frame(framePage, 1)))).toBe(true);
     expect(config.checkIgnore(true, [], itemWith(frame(framePage, 1), frame(bundle, 1)))).toBe(false);
     expect(config.checkIgnore(true, [], itemWith(frame(framePage, 7)))).toBe(false);
+    expect(config.checkIgnore(true, [], itemWith({ filename: framePage, lineno: null }))).toBe(false);
     expect(config.checkIgnore(true, [], itemWith(frame("https://example.com/", 1)))).toBe(false);
     // a chain of errors is judged by its first trace
-    expect(config.checkIgnore(true, [], { body: { trace_chain: [{ frames: [frame(framePage, 1)] }] } })).toBe(true);
+    const chainOf = (...traces: object[][]) => ({ body: { trace_chain: traces.map(frames => ({ frames })) } });
+    expect(config.checkIgnore(true, [], chainOf([frame(framePage, 1)], [frame(bundle, 2)]))).toBe(true);
+    expect(config.checkIgnore(true, [], chainOf([frame(bundle, 2)], [frame(framePage, 1)]))).toBe(false);
     // the item's frames win over a stack in `args`
     expect(config.checkIgnore(true, [injected], itemWith(frame(bundle, 2)))).toBe(false);
     // an item with no frames falls back to the stack in `args`
@@ -185,6 +209,8 @@ describe("getRollbarConfig", () => {
 
   it("reports when there is no stack to judge by", () => {
     expect(config.checkIgnore(true, ["just a string"])).toBe(false);
+    // only an Error's stack is read
+    expect(config.checkIgnore(true, [{ stack: injected.stack }])).toBe(false);
     expect(config.checkIgnore(true, [Object.assign(new Error("x"), { stack: undefined })])).toBe(false);
     expect(config.checkIgnore(true, [])).toBe(false);
     expect(config.checkIgnore(true, undefined)).toBe(false);
