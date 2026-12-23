@@ -15,6 +15,7 @@ Notes on dependencies, particularly reasons for not updating to their latest ver
 |eslint                             |9.39.5  |10.16.0 |ESLint 9 is end-of-life, but v10 is blocked: eslint-plugin-react 7.37.5 crashes under v10 (fix in open PRs, e.g. jsx-eslint/eslint-plugin-react#4022). Otherwise v10 is a small upgrade: 5 `no-useless-assignment` errors to fix. |
 |eslint-plugin-cypress              |6.4.4   |7.2.1   |v7 requires eslint 10.                                                                                                                                                                                                            |
 |eslint-plugin-react-hooks          |7.1.1   |7.1.1   |Only `rules-of-hooks` and `exhaustive-deps` are enabled; the React Compiler rules in its recommended config are off until a React 18+ upgrade.                                                                                    |
+|espree                             |10.4.0  |11.2.0  |Kept at the version eslint 9 uses. It parses the inlined Rollbar config as ES5 (see eslint.config.mjs).                                                                                                                           |
 |typescript                         |6.0.3   |7.0.2   |typescript-eslint supports only < 6.1. tsconfig keeps the TS 5 defaults `strict: false` and `noUncheckedSideEffectImports: false`, and maps `react-dat-gui` to its declarations via `paths` (its `exports` has no `types`).       |
 
 ## Runtime Dependencies

@@ -1,6 +1,7 @@
 import { CesiumWidget, ImageryLayer, Ion, TerrainProvider } from "@cesium/engine";
 import { useEffect, useRef, useState } from "react";
 import { LavaMapType } from "../../stores/ui-store";
+import { reportRenderError } from "../../utilities/rollbar/rollbar";
 import { createOceanLayer, useWorldImagery } from "./use-world-imagery";
 
 import "@cesium/engine/Source/Widget/CesiumWidget.css";
@@ -31,6 +32,7 @@ export function useCesiumViewer(
         terrainProvider
       });
       viewer.current.imageryLayers.add(baseLayer);
+      viewer.current.scene.renderError.addEventListener((_scene, error) => reportRenderError(error));
       // Cypress tests drive the camera and inspect the globe through this
       if ((window as any).Cypress) (window as any).lavaCoderViewer = viewer.current;
       forceRefresh(prev => !prev);

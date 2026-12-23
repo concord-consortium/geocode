@@ -1,5 +1,6 @@
 import "./polyfills";
 
+import { autorun } from "mobx";
 import { Provider } from "mobx-react";
 import { onSnapshot } from "mobx-state-tree";
 import ReactDOM from "react-dom";
@@ -9,6 +10,10 @@ import iframePhone from "iframe-phone";
 import { AppComponent } from "./components/app";
 import { stores, serializeState, getSavableStateAuthor, getSavableStateStudent, deserializeState, updateStores,
         IStoreish, UnmigratedSerializedState, SerializedState } from "./stores/stores";
+import { setRollbarUnit } from "./utilities/rollbar/rollbar";
+
+// report the current unit with each error
+autorun(() => setRollbarUnit(stores.unit.name));
 
 ReactDOM.render(
   <Provider stores={stores}>

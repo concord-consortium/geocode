@@ -12,6 +12,11 @@
     <style>
       .hidden { display: none; }
     </style>
+    <!-- Rollbar error reporting - must come before other scripts so it can catch their errors -->
+    <!-- This script uses ES5 syntax so it runs on older browsers. See webpack.config.js. -->
+    <script>
+      <%= htmlWebpackPlugin.options.templateParameters.ROLLBAR_SCRIPT %>
+    </script>
     <script>
       // Set the CESIUM_BASE_URL on the window object
       window.CESIUM_BASE_URL = "<%= htmlWebpackPlugin.options.templateParameters.CESIUM_BASE_URL %>";
