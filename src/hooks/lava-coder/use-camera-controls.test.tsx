@@ -151,9 +151,10 @@ function runZoom(s: ReturnType<typeof setup>, direction: "in" | "out") {
 }
 
 describe("useCameraControls default view", () => {
-  // looking straight down from the height that fits the island (120 km in these tests), at a point a little
-  // south-west of the island's middle (-155.44, 19.59)
-  const topDownView = { longitude: -155.46, latitude: 19.57, heading: 0, pitch: -89.9, range: 120000 };
+  // The island's middle is at (-155.44, 19.59). From the fit height of 120 km, the 600 x 800 map shows ground
+  // 51.96 km to each side and 69.28 km up and down, so the view looks 0.042 x 51.96 km west and 0.026 x 69.28 km
+  // south of the middle.
+  const topDownView = { longitude: -155.4608, latitude: 19.5738, heading: 0, pitch: -89.9, range: 120000 };
   const tiltedView = { longitude: -155.45, latitude: 19.4, heading: 0, pitch: -50, range: 130000 };
   const round = (value: number, places: number) => Number(value.toFixed(places));
 
@@ -161,8 +162,8 @@ describe("useCameraControls default view", () => {
   function view(s: ReturnType<typeof setup>) {
     const { target, offset } = s.lastLookAt();
     return {
-      longitude: round(CSMath.toDegrees(target.longitude), 2),
-      latitude: round(CSMath.toDegrees(target.latitude), 2),
+      longitude: round(CSMath.toDegrees(target.longitude), 4),
+      latitude: round(CSMath.toDegrees(target.latitude), 4),
       heading: offset.heading,
       pitch: round(CSMath.toDegrees(offset.pitch), 1),
       range: round(offset.range, 0)
@@ -199,34 +200,92 @@ describe("useCameraControls default view", () => {
     const s = setup({ fitHeight: 400000 });
     s.camera.frustum.aspectRatio = 0.3;
     act(() => s.controls().setDefaultCameraView());
-    // The map shows 2 x 400 km x tan(30) x 0.3 = 139 km across, the width of the island's rectangle. The
-    // island's east margin is 0.05 degrees, and the shift is less.
+    // The map shows 2 x 400 km x tan(30) x 0.3 = 139 km across, about the width of the island's rectangle.
+    // The island's east margin is 0.05 degrees, and the shift is less.
     const shift = -155.44 - CSMath.toDegrees(s.lastLookAt().target.longitude);
     expect(shift).toBeGreaterThan(0.02);
     expect(shift).toBeLessThan(0.05);
   });
 
-  it("stops a Ruler animation, which would otherwise move the camera back", () => {
-    jest.useFakeTimers();
-    try {
+  it("measures the shift from the map's height and width when the map is wider than it is high", () => {
+    const s = setup();
+    // A 1200 x 800 map: the 60 degree field of view is now across its width, so from 120 km it shows ground
+    // 69.28 km to each side and 46.19 km up and down.
+    s.camera.frustum.aspectRatio = 1.5;
+    act(() => s.controls().setDefaultCameraView());
+    expect(view(s)).toEqual({ ...topDownView, longitude: -155.4677, latitude: 19.5792 });
+  });
+
+  it("looks at the island's middle when the camera has no perspective view to measure", () => {
+    const s = setup();
+    (s.camera as { frustum: unknown }).frustum = {};
+    act(() => s.controls().setDefaultCameraView());
+    expect(view(s)).toEqual({ ...topDownView, longitude: -155.44, latitude: 19.59 });
+  });
+
+  it("leaves the camera alone when something other than the setting changes", () => {
+    const s = setup();
+    const looks = s.lookAtTargets.length;
+    s.setExaggeration(2);
+    s.setExaggeration(1);
+    expect(s.lookAtTargets.length).toBe(looks);
+  });
+
+  describe("during a Ruler animation", () => {
+    const setExaggeration = jest.mocked(uiStore.setTempVerticalExaggeration);
+    const store = uiStore as { verticalExaggeration: number };
+
+    // The stored exaggeration is 3 and the Ruler's is 1, so the animation passes through values between them.
+    beforeEach(() => {
+      jest.useFakeTimers();
+      store.verticalExaggeration = 3;
+    });
+    afterEach(() => {
+      jest.useRealTimers();
+      store.verticalExaggeration = 1;
+    });
+
+    it("stops the animation, which would otherwise move the camera back", () => {
       const s = setup({ initialCameraView: "tilted" });
       act(() => s.controls().animateToCameraPitch(CSMath.toRadians(-89.9), 1, true));
       act(() => { jest.advanceTimersByTime(100); });
       act(() => s.controls().setDefaultCameraView());
-      const setExaggeration = jest.mocked(uiStore.setTempVerticalExaggeration);
-      // the flattened exaggeration the animation was heading for
-      expect(setExaggeration).toHaveBeenLastCalledWith(1);
       const looks = s.lookAtTargets.length;
       act(() => { jest.advanceTimersByTime(2000); });
       expect(s.lookAtTargets.length).toBe(looks);
       expect(view(s)).toEqual(tiltedView);
-    }
-    finally {
-      jest.useRealTimers();
-    }
+    });
+
+    it("leaves the exaggeration flattened when the Ruler was being entered", () => {
+      const s = setup();
+      act(() => s.controls().animateToCameraPitch(CSMath.toRadians(-89.9), 1, true));
+      act(() => { jest.advanceTimersByTime(100); });
+      expect(setExaggeration.mock.lastCall?.[0]).toBeGreaterThan(1);
+      act(() => s.controls().setDefaultCameraView());
+      expect(setExaggeration).toHaveBeenLastCalledWith(1);
+    });
+
+    it("restores the stored exaggeration when the Ruler was being left", () => {
+      const s = setup();
+      store.verticalExaggeration = 1;
+      act(() => s.controls().animateToCameraPitch(CSMath.toRadians(-50), 3, false));
+      act(() => { jest.advanceTimersByTime(100); });
+      expect(setExaggeration.mock.lastCall?.[0]).toBeLessThan(3);
+      act(() => s.controls().setDefaultCameraView());
+      expect(setExaggeration).toHaveBeenLastCalledWith(undefined);
+    });
   });
 
-  it("moves the zoom-out limit when the map changes shape", () => {
+  it("keeps the zoom-out limit above a camera that is already beyond it", () => {
+    const s = setup({ fitHeight: 180000 });
+    // The map changes to a shape that needs less height while the camera is still 170 km up.
+    s.camera.positionCartographic.height = 170000;
+    s.state.fitHeight = 120000;
+    fire(ScreenSpaceEventType.WHEEL, -100);
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBe(170000);
+  });
+
+  it("recomputes the zoom-out limit when a zoom starts", () => {
     const s = setup();
     expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBe(140000);
     // a narrower map needs more height to fit the island
@@ -241,7 +300,7 @@ describe("useCameraControls default view", () => {
   it("lets the user zoom back out to a top-down view that is beyond the usual limit", () => {
     const s = setup({ fitHeight: 180000 });
     expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBeCloseTo(180000, 3);
-    // ground at screen center 135 km away
+    // ground at screen center about 131 km away
     const ground = Cartesian3.fromDegrees(-155.45, 19.95, 0);
     s.state.ground = ground;
     runZoom(s, "out");

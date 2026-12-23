@@ -27,8 +27,8 @@ const kTiltedLookAt = Cartesian3.fromDegrees(-155.45, 19.40);
 const kTiltedCameraPitch = CSMath.toRadians(-50.0); // pitch down
 const kTiltedCameraRange = 130000;
 
-// The top-down view looks straight down at the middle of the island, from the height that fits all of it
-// in the map. The rectangle is the island's extent, with a margin.
+// The top-down view looks straight down from the height that fits this rectangle in the map: the island's
+// extent, with a margin.
 const kIslandRectangle = Rectangle.fromDegrees(-156.12, 18.86, -154.76, 20.32);
 // The island sits a little east and north of the middle of the map, clear of the buttons along the map's left
 // and bottom edges. These are shares of half the map's width and half its height. Each is smaller than the
@@ -50,8 +50,7 @@ const kCesiumZoomInputs = [
   { input: CameraEventType.PINCH, start: ScreenSpaceEventType.PINCH_START }
 ];
 
-// The longitude and latitude the top-down view looks at: a point south-west of the island's middle, which moves
-// the island north-east in the map.
+// The longitude and latitude the top-down view looks at: south-west of the island's middle by the shifts above.
 function topDownLookAt(camera: Camera, radius: number): [number, number] {
   const center = Rectangle.center(kIslandRectangle);
   const { frustum } = camera;
@@ -84,7 +83,6 @@ const scratchUnitPosition = new Cartesian3();
 const scratchZoomPosition = new Cartesian3();
 
 interface IUseCameraControlsProps {
-  // the view the map starts in, and the Home button returns to
   initialCameraView: LavaCameraView;
   verticalExaggeration: number;
   viewer: CesiumWidget | null;
@@ -100,7 +98,7 @@ export function useCameraControls({ viewer, initialCameraView, verticalExaggerat
   // The point tilt and rotate drags turn the camera around. It is kept across those drags, even when
   // the ground hides it, and forgotten when anything else changes the view.
   const orbitPoint = useRef<Cartesian3 | null>(null);
-  // How far the camera may zoom out. The top-down view raises it when fitting the island takes more.
+  // How far the camera may zoom out, set by updateMaxDistance.
   const maxDistance = useRef(kMaxDistanceAboveTerrain);
 
   const forgetOrbitPoint = useCallback(() => {
@@ -127,12 +125,14 @@ export function useCameraControls({ viewer, initialCameraView, verticalExaggerat
   }, []);
 
   // The user can always zoom back out to the view the Home button gives, so the limit follows the top-down
-  // view's height as the map changes shape.
+  // view's height as the map changes shape. It is never below the camera, because Cesium's zoom pulls a camera
+  // that is beyond the limit in to it.
   const updateMaxDistance = useCallback(() => {
     if (!viewer) return;
 
-    const topDownRange = initialCameraView === "topDown" ? getTopDownRange(viewer.camera) : 0;
-    maxDistance.current = Math.max(kMaxDistanceAboveTerrain, topDownRange);
+    const { camera } = viewer;
+    const topDownRange = initialCameraView === "topDown" ? getTopDownRange(camera) : 0;
+    maxDistance.current = Math.max(kMaxDistanceAboveTerrain, topDownRange, camera.positionCartographic.height);
     viewer.scene.screenSpaceCameraController.maximumZoomDistance = maxDistance.current;
   }, [initialCameraView, viewer]);
 

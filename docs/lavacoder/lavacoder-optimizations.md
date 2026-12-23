@@ -67,7 +67,7 @@ LavaCoder is about the Big Island of Hawaiʻi:
 | Constraint | Value | Source |
 |---|---|---|
 | Simulation grid (elevation map) | lon -156.0 → -154.805, lat 18.909 → 20.268 | `src/simulations/lava-coder/lava-constants.ts:16-21` |
-| Eye height | clamped 1 km – 140 km | `src/hooks/lava-coder/use-camera-controls.ts` |
+| Eye height | clamped 1 km – 140 km, or up to the top-down view's height where fitting the island takes more | `src/hooks/lava-coder/use-camera-controls.ts` |
 | Pan / rotate / tilt | Cesium's default controls disabled; the app's own pan is unbounded | `use-camera-controls.ts` |
 
 The simulation covers a box of roughly 126 × 151 km and the camera starts over it, though nothing stops a

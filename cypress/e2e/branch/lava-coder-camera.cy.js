@@ -92,6 +92,24 @@ context("LavaCoder camera", () => {
     viewer().should(v => expect(v.scene.globe.tilesLoaded).to.equal(true));
   });
 
+  it("opens looking straight down at the whole island, with north up", () => {
+    cameraValue("pitch").should("be.closeTo", -Math.PI / 2, 0.02);
+    viewer().then(v => {
+      const Cartesian3 = v.camera.positionWC.constructor;
+      const { clientWidth, clientHeight } = v.scene.canvas;
+      const onMap = (lng, lat) => v.scene.cartesianToCanvasCoordinates(Cartesian3.fromDegrees(lng, lat));
+      // the island's northernmost, easternmost, southernmost and westernmost points
+      const [north, east, south, west] = [[-155.86, 20.27], [-154.81, 19.52], [-155.68, 18.91], [-156.06, 19.73]]
+        .map(([lng, lat]) => onMap(lng, lat));
+      [north, east, south, west].forEach(point => {
+        expect(point.x).to.be.within(0, clientWidth);
+        expect(point.y).to.be.within(0, clientHeight);
+      });
+      expect(north.y).to.be.lessThan(south.y);
+      expect(east.x).to.be.greaterThan(west.x);
+    });
+  });
+
   it("removes all of an imagery layer's tile imagery, even when it was split", () => {
     viewer().then({ timeout: 30000 }, v => removeLayerAsItBecomesReady(v)).then(result => {
       // If this fails, Cesium no longer splits a layer's tile imagery and the test needs another way to do it
@@ -145,6 +163,8 @@ context("LavaCoder camera", () => {
       cameraValue("positionCartographic.height").should(height => {
         expect(height).to.be.closeTo(homeHeight, homeHeight * 0.05);
       });
+      // Home undoes the tilt as well
+      cameraValue("pitch").should("be.closeTo", -Math.PI / 2, 0.02);
 
       // Everything above should have happened during the eruption
       blocksTab.getPauseButton().should("exist");

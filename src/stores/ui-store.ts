@@ -71,7 +71,6 @@ const UIStore = types.model("UI", {
   showMapTypeStreet: true,
   // current map type
   mapType: types.optional(types.enumeration(LavaMapTypes), kDefaultMapType),
-  // the camera view the map starts in, and the Home button returns to
   initialCameraView: types.optional(types.enumeration(LavaCameraViews), kDefaultCameraView),
   // vertical exaggeration (1 = normal, 2 = 2x, 3 = 3x, etc)
   _verticalExaggeration: 3,

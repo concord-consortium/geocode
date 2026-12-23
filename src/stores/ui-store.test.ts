@@ -46,7 +46,8 @@ describe("initial camera view", () => {
     expect(uiStore.initialCameraView).toBe("tilted");
   });
 
-  it.each([["isn't saved", undefined], ["is unknown", "sideways"]])("is top-down when the view %s", (_name, view) => {
+  // A setting missing from saved state arrives here as undefined.
+  it.each([["is undefined", undefined], ["is unknown", "sideways"]])("is top-down when the view %s", (_name, view) => {
     uiStore.loadAuthorSettingsData({ initialCameraView: "tilted" });
     uiStore.loadAuthorSettingsData({ initialCameraView: view });
     expect(uiStore.initialCameraView).toBe("topDown");

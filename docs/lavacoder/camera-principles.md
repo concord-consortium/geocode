@@ -22,8 +22,8 @@ Panning is left out until its behavior is decided.
 
 ## The map starts looking straight down at the whole island
 
-The map opens with north up, looking straight down, from the height that fits the whole island in the map
-at its current shape. The island sits a little north-east of the middle of the map, clear of the buttons along
+The map opens with north up, looking straight down, from the height that fits the whole island in the map.
+The island sits a little north-east of the middle of the map, clear of the buttons along
 the map's left and bottom edges. The Home button returns to that view. An author can choose a tilted view from
 the south instead, in Model options, and then Home returns to that. Activities saved before the choice existed
 keep the tilted view.
@@ -32,14 +32,16 @@ keep the tilted view.
 know, and nothing is hidden behind a mountain.
 
 **Gave up:** the terrain's relief is hard to see until the user tilts the camera. The shift is a share of the
-map, not a measure of the buttons, so in a small map the coast can still pass under a button.
+map, not a measure of the buttons, so in a small map the coast can still pass under a button. The fit is made
+when the map opens and when Home is pressed, not when the map changes shape, so after a resize the island can
+be cut off until the user presses Home.
 
-Changed (2026-12-22): was the tilted view, with no choice of another.
+Changed (2026-12-22): was the tilted view with no choice of another, because classroom feedback asked for a
+bird's-eye view.
 
 ## The user can always zoom back out to the Home view
 
-When fitting the island takes the camera beyond the usual zoom-out limit, as it can in a narrow map, the
-limit moves out to that height.
+When fitting the island takes the camera beyond the usual zoom-out limit, the limit moves out to that height.
 
 **Why:** a view the Home button gives but the zoom controls can't reach looks like a bug.
 
