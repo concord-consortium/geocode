@@ -1,3 +1,5 @@
+import "./polyfills";
+
 import { Provider } from "mobx-react";
 import { onSnapshot } from "mobx-state-tree";
 import ReactDOM from "react-dom";
