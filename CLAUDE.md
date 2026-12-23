@@ -52,6 +52,8 @@ that map type. If it is, check it in as few loads as possible.
   - Cesium's math, geometry and utility classes (`Cartesian3`, `Color`, `Math`, ...) are imported from
     `@cesium/core`. Everything else comes from `@cesium/engine`, whose copies of the core classes are deprecated.
 - **Seismic deformation:** `src/deformation.ts`, using mathjs.
+- **Error reporting:** Rollbar, in `src/utilities/rollbar`. `rollbar-config.js` is inlined into `src/index.html` by
+  webpack and runs before the bundle, so it uses ES5 syntax only. The README's Error reporting section has the rest.
 
 ## Dependencies
 

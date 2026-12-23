@@ -10,6 +10,7 @@ import testingLibrary from "eslint-plugin-testing-library";
 import tsParser from "@typescript-eslint/parser";
 import typescriptEslint, { configs as tsConfigs } from "typescript-eslint";
 import js from "@eslint/js";
+import * as espree from "espree";
 import comments from "@eslint-community/eslint-plugin-eslint-comments/configs";
 import { flatConfigs as importPluginConfig } from "eslint-plugin-import-x";
 import pluginCypress from "eslint-plugin-cypress";
@@ -189,6 +190,36 @@ export default typescriptEslint.config(
       "@typescript-eslint/no-non-null-assertion": "off",
       "@typescript-eslint/no-var-requires": "off",
       "cypress/no-unnecessary-waiting": "off"
+    }
+  },
+  {
+    // webpack.config.js inlines this file into src/index.html, where it runs before the main bundle
+    // (including in browsers that the bundle doesn't support), so it must use ES5 syntax only.
+    // ESLint's default parser with `ecmaVersion: 5` reports any later syntax as an error.
+    name: "ES5 script inlined into index.html",
+    files: ["src/utilities/rollbar/rollbar-config.js"],
+    languageOptions: {
+      parser: espree,
+      ecmaVersion: 5,
+      sourceType: "script",
+      globals: {
+        // used to export the functions for their tests
+        module: "readonly"
+      }
+    },
+    rules: {
+      // rules that need type information, which ESLint's default parser doesn't provide
+      ...tsConfigs.disableTypeChecked.rules,
+      // rules that ask for syntax ES5 doesn't have
+      "@typescript-eslint/prefer-for-of": "off",
+      "no-var": "off",
+      "object-shorthand": "off",
+      "prefer-const": "off",
+      "prefer-object-spread": "off",
+      "prefer-rest-params": "off",
+      "prefer-spread": "off",
+      // ES5 requires a catch clause to name its error
+      "@typescript-eslint/no-unused-vars": ["warn", { args: "none", caughtErrors: "none" }]
     }
   },
   {

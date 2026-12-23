@@ -231,6 +231,19 @@ https://github.com/concord-consortium/geocode/actions
 9. If everything works correctly, notify the slack channel #releases.
 The message should be the slack formatted release notes along with the date and time of the planned release. To paste the message into slack and get the formatting working correctly you have to into your slack settings/advanced section and tick the box: `Format messages with markup`. Usually we include a link to the github release notes in the slack message.
 
+### Error reporting
+
+The released app reports its errors to the GeoCode project in Concord's [Rollbar](https://rollbar.com) account. A script at the top of `src/index.html` sets this up before the app's bundle loads, so it also catches errors that occur while loading. `src/utilities/rollbar/rollbar-config.js` holds its settings, and `webpack.config.js` inlines that file and Rollbar's snippet into the page.
+
+- **Which pages report:** production reports to Rollbar's `production` environment and the `master` branch build to `master`. Other branch builds, tagged builds and local development don't report.
+- **Testing it:** add the `rollbar` URL parameter to turn reporting on for a branch build or a local server. Those errors go to the `development` environment. The parameter only works on concord.org hosts, `localhost` and `127.0.0.1`.
+- **What each error carries:** GeoCode's version, the unit, and the commit it was built from, which Rollbar uses with the deployed source maps to show GeoCode's own source and link to it on GitHub.
+- **Stack depth:** the page raises Chrome's and Edge's limit of 10 stack frames to 50, so a report includes the code that led to an error. Safari already keeps 100.
+- **What isn't recorded:** full IP addresses, what students type, and session replays. The messages a block program shows a student, such as for a missing input, aren't errors and aren't reported.
+- **Source maps:** the CI workflow asks Rollbar to fetch the source maps of each `master` and tagged build as soon as it is deployed, so that even the first error from a build shows GeoCode's source.
+- **Releases:** the Release workflow records each production release in Rollbar's list of deploys. Both workflows need the `ROLLBAR_ACCESS_TOKEN` repository secret.
+- **The report item interactive** doesn't report errors.
+
 ### Testing
 
 Run `npm test` to run jest tests. Run `npm run test:full` to run jest and Cypress tests.
@@ -255,6 +268,7 @@ Inside of your `package.json` file:
 
 ## URL Parameters
 - hide-model-options: when included, the model options authoring dialog in the upper-right is hidden.
+- rollbar: turns error reporting on for a page that doesn't report by default (see [Error reporting](#error-reporting)); `rollbar=false` turns it off.
 - unit={name}: configure application for {unit}. Unit name can currently be set to `Seismic` or `Tephra` (e.g., `unit=Seismic`). Values are case sensitive.
 
 ## Report Item Interactive
