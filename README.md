@@ -239,7 +239,8 @@ The released app reports its errors to the GeoCode project in Concord's [Rollbar
 - **Testing it:** add the `rollbar` URL parameter to turn reporting on for a branch build or a local server. Those errors go to the `development` environment. The parameter only works on concord.org hosts and localhost.
 - **What each error carries:** GeoCode's version, the unit, and the commit it was built from, which Rollbar uses with the deployed source maps to show GeoCode's own source and link to it on GitHub.
 - **What isn't recorded:** full IP addresses, what students type, and session replays. The messages a block program shows a student, such as for a missing input, aren't errors and aren't reported.
-- **Releases:** the Release workflow records each production release in Rollbar's list of deploys. It needs the `ROLLBAR_ACCESS_TOKEN` repository secret.
+- **Source maps:** the CI workflow asks Rollbar to fetch the source maps of each `master` and tagged build as soon as it is deployed, so that even the first error from a build shows GeoCode's source.
+- **Releases:** the Release workflow records each production release in Rollbar's list of deploys. Both workflows need the `ROLLBAR_ACCESS_TOKEN` repository secret.
 - **The report item interactive** doesn't report errors.
 
 ### Testing
