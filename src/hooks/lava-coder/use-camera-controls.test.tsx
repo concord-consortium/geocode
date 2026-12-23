@@ -1,11 +1,11 @@
 import {
   Cartesian2, Cartesian3, Cartographic, Event as CesiumEvent, Ellipsoid, HeadingPitchRange, Math as CSMath, Matrix4,
-  Rectangle
+  PerspectiveFrustum, Rectangle
 } from "@cesium/core";
 import { CameraEventType, CesiumWidget, ScreenSpaceEventType } from "@cesium/engine";
 import { act, render } from "@testing-library/react";
 import React from "react";
-import { LavaCameraView } from "../../stores/ui-store";
+import { LavaCameraView, uiStore } from "../../stores/ui-store";
 import { useCameraControls } from "./use-camera-controls";
 
 jest.mock("../../stores/ui-store", () => ({
@@ -57,6 +57,8 @@ function makeViewer() {
     positionCartographic: Cartographic.fromCartesian(position),
     directionWC: Cartesian3.normalize(Cartesian3.subtract(groundA, position, new Cartesian3()), new Cartesian3()),
     changed: new CesiumEvent(),
+    // a map 600 wide and 800 high
+    frustum: new PerspectiveFrustum({ fov: CSMath.toRadians(60), aspectRatio: 0.75 }),
     getPickRay: () => ({}),
     getRectangleCameraCoordinates: (rectangle: Rectangle) => {
       const center = Rectangle.center(rectangle);
@@ -151,7 +153,7 @@ function runZoom(s: ReturnType<typeof setup>, direction: "in" | "out") {
 describe("useCameraControls default view", () => {
   // looking straight down from the height that fits the island (120 km in these tests), at a point a little
   // south-west of the island's middle (-155.44, 19.59)
-  const topDownView = { longitude: -155.47, latitude: 19.57, heading: 0, pitch: -89.9, range: 120000 };
+  const topDownView = { longitude: -155.46, latitude: 19.57, heading: 0, pitch: -89.9, range: 120000 };
   const tiltedView = { longitude: -155.45, latitude: 19.4, heading: 0, pitch: -50, range: 130000 };
   const round = (value: number, places: number) => Number(value.toFixed(places));
 
@@ -191,6 +193,49 @@ describe("useCameraControls default view", () => {
     expect(view(s)).toEqual(tiltedView);
     s.setInitialCameraView("topDown");
     expect(view(s)).toEqual(topDownView);
+  });
+
+  it("shifts the island by a share of the map's width, so a narrow map doesn't cut it off", () => {
+    const s = setup({ fitHeight: 400000 });
+    s.camera.frustum.aspectRatio = 0.3;
+    act(() => s.controls().setDefaultCameraView());
+    // The map shows 2 x 400 km x tan(30) x 0.3 = 139 km across, the width of the island's rectangle. The
+    // island's east margin is 0.05 degrees, and the shift is less.
+    const shift = -155.44 - CSMath.toDegrees(s.lastLookAt().target.longitude);
+    expect(shift).toBeGreaterThan(0.02);
+    expect(shift).toBeLessThan(0.05);
+  });
+
+  it("stops a Ruler animation, which would otherwise move the camera back", () => {
+    jest.useFakeTimers();
+    try {
+      const s = setup({ initialCameraView: "tilted" });
+      act(() => s.controls().animateToCameraPitch(CSMath.toRadians(-89.9), 1, true));
+      act(() => { jest.advanceTimersByTime(100); });
+      act(() => s.controls().setDefaultCameraView());
+      const setExaggeration = jest.mocked(uiStore.setTempVerticalExaggeration);
+      // the flattened exaggeration the animation was heading for
+      expect(setExaggeration).toHaveBeenLastCalledWith(1);
+      const looks = s.lookAtTargets.length;
+      act(() => { jest.advanceTimersByTime(2000); });
+      expect(s.lookAtTargets.length).toBe(looks);
+      expect(view(s)).toEqual(tiltedView);
+    }
+    finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("moves the zoom-out limit when the map changes shape", () => {
+    const s = setup();
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBe(140000);
+    // a narrower map needs more height to fit the island
+    s.state.fitHeight = 180000;
+    act(() => s.controls().zoomOut());
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBeCloseTo(180000, 3);
+    s.state.fitHeight = 200000;
+    fire(ScreenSpaceEventType.WHEEL, -100);
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBeCloseTo(200000, 3);
   });
 
   it("lets the user zoom back out to a top-down view that is beyond the usual limit", () => {
