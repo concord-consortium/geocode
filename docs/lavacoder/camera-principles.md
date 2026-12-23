@@ -20,6 +20,29 @@ camera, and update it when a principle changes.
 
 Panning is left out until its behavior is decided.
 
+## The map starts looking straight down at the whole island
+
+The map opens with north up, looking straight down, from the height that fits the whole island in the map
+at its current shape. The island sits a little north-east of the middle of the map, clear of the buttons along
+the map's left and bottom edges. The Home button returns to that view. An author can choose a tilted view from
+the south instead, in Model options, and then Home returns to that. Activities saved before the choice existed
+keep the tilted view.
+
+**Why:** classroom feedback asked for a bird's-eye view. Straight down matches the maps students already
+know, and nothing is hidden behind a mountain.
+
+**Gave up:** the terrain's relief is hard to see until the user tilts the camera. The shift is a share of the
+map, not a measure of the buttons, so in a small map the coast can still pass under a button.
+
+Changed (2026-12-22): was the tilted view, with no choice of another.
+
+## The user can always zoom back out to the Home view
+
+When fitting the island takes the camera beyond the usual zoom-out limit, as it can in a narrow map, the
+limit moves out to that height.
+
+**Why:** a view the Home button gives but the zoom controls can't reach looks like a bug.
+
 ## The zoom buttons and the mouse wheel are one zoom
 
 The `+` and `−` buttons stop at the same limits as the wheel, measure their steps the same way, and move

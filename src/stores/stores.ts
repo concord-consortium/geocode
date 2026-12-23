@@ -149,6 +149,7 @@ const uiAuthorSettingsProps = tuple(
   "showMapTypeLabeledTerrain",
   "showMapTypeStreet",
   "mapType",
+  "initialCameraView",
   "verticalExaggeration",
   "hundredsOfPulsesPerEruption",
   "minEruptionVolumeInKM",

@@ -1,9 +1,11 @@
 import {
-  Cartesian2, Cartesian3, Cartographic, Event as CesiumEvent, Ellipsoid, Math as CSMath, Matrix4
+  Cartesian2, Cartesian3, Cartographic, Event as CesiumEvent, Ellipsoid, HeadingPitchRange, Math as CSMath, Matrix4,
+  Rectangle
 } from "@cesium/core";
 import { CameraEventType, CesiumWidget, ScreenSpaceEventType } from "@cesium/engine";
 import { act, render } from "@testing-library/react";
 import React from "react";
+import { LavaCameraView } from "../../stores/ui-store";
 import { useCameraControls } from "./use-camera-controls";
 
 jest.mock("../../stores/ui-store", () => ({
@@ -39,14 +41,16 @@ const groundB = Cartesian3.fromDegrees(-155.3, 19.5, 2000);
 
 // A viewer whose screen center picks `ground`, and which records where the app aims the camera and
 // each look-at call. Unless a test sets `groundHeight`, the ground has no known height, so the app never
-// raises the camera.
+// raises the camera. `fitHeight` is the height from which the camera sees all of a rectangle.
 function makeViewer() {
   const position = Cartesian3.fromDegrees(-155.45, 18.9, 60000);
   const lookAtTargets: Cartesian3[] = [];
+  const lookAtOffsets: HeadingPitchRange[] = [];
   const lookAtCalls: string[] = [];
   const state = {
     ground: groundA,
-    groundHeight: (_cartographic: Cartographic): number | undefined => undefined
+    groundHeight: (_cartographic: Cartographic): number | undefined => undefined,
+    fitHeight: 120000
   };
   const camera = {
     positionWC: position,
@@ -54,7 +58,15 @@ function makeViewer() {
     directionWC: Cartesian3.normalize(Cartesian3.subtract(groundA, position, new Cartesian3()), new Cartesian3()),
     changed: new CesiumEvent(),
     getPickRay: () => ({}),
-    lookAt: (target: Cartesian3) => { lookAtTargets.push(target); lookAtCalls.push("lookAt"); },
+    getRectangleCameraCoordinates: (rectangle: Rectangle) => {
+      const center = Rectangle.center(rectangle);
+      return Cartesian3.fromRadians(center.longitude, center.latitude, state.fitHeight);
+    },
+    lookAt: (target: Cartesian3, offset: HeadingPitchRange) => {
+      lookAtTargets.push(target);
+      lookAtOffsets.push(offset);
+      lookAtCalls.push("lookAt");
+    },
     lookAtTransform: (transform: Matrix4) => {
       lookAtCalls.push(Matrix4.equals(transform, Matrix4.IDENTITY) ? "release" : "transform");
     },
@@ -72,33 +84,46 @@ function makeViewer() {
       ellipsoid: Ellipsoid.WGS84
     },
     preUpdate: new CesiumEvent(),
-    screenSpaceCameraController: {} as { zoomEventTypes?: CameraEventType[] }
+    screenSpaceCameraController: {} as { zoomEventTypes?: CameraEventType[]; maximumZoomDistance?: number }
   };
   const viewer = { camera, scene } as unknown as CesiumWidget;
-  return { viewer, camera, scene, state, lookAtTargets, lookAtCalls };
+  return { viewer, camera, scene, state, lookAtTargets, lookAtOffsets, lookAtCalls };
 }
 
 type CameraControls = ReturnType<typeof useCameraControls>;
 
-function TestCameraControls(props: {
-  viewer: CesiumWidget; verticalExaggeration: number; onRender: (controls: CameraControls) => void
-}) {
-  const controls = useCameraControls({ viewer: props.viewer, verticalExaggeration: props.verticalExaggeration });
-  props.onRender(controls);
+interface ITestProps {
+  viewer: CesiumWidget;
+  initialCameraView: LavaCameraView;
+  verticalExaggeration: number;
+  onRender: (controls: CameraControls) => void;
+}
+
+function TestCameraControls({ onRender, ...props }: ITestProps) {
+  const controls = useCameraControls(props);
+  onRender(controls);
   return null;
 }
 
-function setup() {
+function setup({ initialCameraView = "topDown", fitHeight }: { initialCameraView?: LavaCameraView; fitHeight?: number } = {}) {
   const fake = makeViewer();
+  if (fitHeight != null) fake.state.fitHeight = fitHeight;
   let controls!: CameraControls;
-  const onRender = (c: CameraControls) => { controls = c; };
-  const { rerender } = render(
-    <TestCameraControls viewer={fake.viewer} verticalExaggeration={1} onRender={onRender} />
-  );
-  const setExaggeration = (verticalExaggeration: number) => rerender(
-    <TestCameraControls viewer={fake.viewer} verticalExaggeration={verticalExaggeration} onRender={onRender} />
-  );
-  return { ...fake, controls: () => controls, setExaggeration };
+  const props: ITestProps = {
+    viewer: fake.viewer, initialCameraView, verticalExaggeration: 1, onRender: c => { controls = c; }
+  };
+  const { rerender } = render(<TestCameraControls {...props} />);
+  const update = (changes: Partial<ITestProps>) => {
+    Object.assign(props, changes);
+    rerender(<TestCameraControls {...props} />);
+  };
+  const setExaggeration = (verticalExaggeration: number) => update({ verticalExaggeration });
+  const setInitialCameraView = (view: LavaCameraView) => update({ initialCameraView: view });
+  const lastLookAt = () => ({
+    target: Cartographic.fromCartesian(fake.lookAtTargets[fake.lookAtTargets.length - 1]),
+    offset: fake.lookAtOffsets[fake.lookAtOffsets.length - 1]
+  });
+  return { ...fake, controls: () => controls, lastLookAt, setExaggeration, setInitialCameraView };
 }
 
 // A short drag from screen center. Returns the point the camera was aimed at, for a tilt drag.
@@ -122,6 +147,66 @@ function runZoom(s: ReturnType<typeof setup>, direction: "in" | "out") {
   act(() => { s.scene.preUpdate.raiseEvent(); });
   now.mockRestore();
 }
+
+describe("useCameraControls default view", () => {
+  // looking straight down from the height that fits the island (120 km in these tests), at a point a little
+  // south-west of the island's middle (-155.44, 19.59)
+  const topDownView = { longitude: -155.47, latitude: 19.57, heading: 0, pitch: -89.9, range: 120000 };
+  const tiltedView = { longitude: -155.45, latitude: 19.4, heading: 0, pitch: -50, range: 130000 };
+  const round = (value: number, places: number) => Number(value.toFixed(places));
+
+  // where the app last aimed the camera, in degrees and meters
+  function view(s: ReturnType<typeof setup>) {
+    const { target, offset } = s.lastLookAt();
+    return {
+      longitude: round(CSMath.toDegrees(target.longitude), 2),
+      latitude: round(CSMath.toDegrees(target.latitude), 2),
+      heading: offset.heading,
+      pitch: round(CSMath.toDegrees(offset.pitch), 1),
+      range: round(offset.range, 0)
+    };
+  }
+
+  it("starts looking straight down at the whole island", () => {
+    const s = setup();
+    expect(view(s)).toEqual(topDownView);
+  });
+
+  it("starts tilted when the author chooses the tilted view", () => {
+    const s = setup({ initialCameraView: "tilted" });
+    expect(view(s)).toEqual(tiltedView);
+  });
+
+  it("returns to the chosen view from the Home button", () => {
+    const s = setup();
+    act(() => s.controls().setCameraMode("pitch"));
+    drag(s);
+    act(() => s.controls().setDefaultCameraView());
+    expect(view(s)).toEqual(topDownView);
+  });
+
+  it("moves to the other view when the author changes the setting", () => {
+    const s = setup();
+    s.setInitialCameraView("tilted");
+    expect(view(s)).toEqual(tiltedView);
+    s.setInitialCameraView("topDown");
+    expect(view(s)).toEqual(topDownView);
+  });
+
+  it("lets the user zoom back out to a top-down view that is beyond the usual limit", () => {
+    const s = setup({ fitHeight: 180000 });
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBeCloseTo(180000, 3);
+    // ground at screen center 135 km away
+    const ground = Cartesian3.fromDegrees(-155.45, 19.95, 0);
+    s.state.ground = ground;
+    runZoom(s, "out");
+    const lookPointDistance = Cartesian3.distance(ground, s.camera.positionWC);
+    expect(s.camera.moveBackward.mock.calls[0][0]).toBeCloseTo(0.2 * lookPointDistance, 3);
+
+    s.setInitialCameraView("tilted");
+    expect(s.scene.screenSpaceCameraController.maximumZoomDistance).toBe(140000);
+  });
+});
 
 describe("useCameraControls orbit point", () => {
   function tiltSetup() {

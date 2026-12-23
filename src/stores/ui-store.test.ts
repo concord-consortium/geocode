@@ -36,6 +36,23 @@ describe("map types", () => {
   });
 });
 
+describe("initial camera view", () => {
+  it("is top-down unless an author chooses otherwise", () => {
+    expect(uiStore.initialCameraView).toBe("topDown");
+  });
+
+  it("loads the saved view", () => {
+    uiStore.loadAuthorSettingsData({ initialCameraView: "tilted" });
+    expect(uiStore.initialCameraView).toBe("tilted");
+  });
+
+  it.each([["isn't saved", undefined], ["is unknown", "sideways"]])("is top-down when the view %s", (_name, view) => {
+    uiStore.loadAuthorSettingsData({ initialCameraView: "tilted" });
+    uiStore.loadAuthorSettingsData({ initialCameraView: view });
+    expect(uiStore.initialCameraView).toBe("topDown");
+  });
+});
+
 describe("vertical exaggeration", () => {
   afterEach(() => uiStore.setTempVerticalExaggeration(undefined));
 

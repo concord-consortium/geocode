@@ -77,6 +77,7 @@ export const SHOW_MAP_TYPE_TERRAIN = "Show Terrain map type?";
 export const SHOW_MAP_TYPE_LABELED_TERRAIN = "Show Labeled Terrain map type?";
 export const SHOW_MAP_TYPE_STREET = "Show Street map type?";
 export const INITIAL_MAP_TYPE = "Initial map type";
+export const INITIAL_CAMERA_VIEW = "Initial camera view";
 export const VERTICAL_EXAGGERATION = "Vertical exaggeration";
 export const PULSES_PER_ERUPTION = "Hundreds of pulses per eruption";
 export const MIN_ERUPTION_VOLUME = "Min eruption volume (km³)";

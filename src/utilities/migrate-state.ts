@@ -1,6 +1,6 @@
 import { UnmigratedSerializedState, SerializedState } from "../stores/stores";
 
-export const CURRENT_SERIALIZATION_VERSION = 3;
+export const CURRENT_SERIALIZATION_VERSION = 4;
 
 type PartialMigration = (oldState: UnmigratedSerializedState) => UnmigratedSerializedState;
 type Migration = (oldState: UnmigratedSerializedState) => SerializedState;
@@ -39,7 +39,7 @@ const migrate01to02: PartialMigration = (oldState) => {
 /**
  * Version 3 adds `hasRunOnce` to the blocklyStore.
  */
-const migrate02to03: Migration = (oldState) => {
+const migrate02to03: PartialMigration = (oldState) => {
   if (oldState.version < 3) {
     const {unit, blocklyStore, tephraSimulation, seismicSimulation, uiStore} = oldState.state;
     return {
@@ -60,10 +60,30 @@ const migrate02to03: Migration = (oldState) => {
   return oldState as SerializedState;
 };
 
+/**
+ * Version 4 adds `initialCameraView` to the uiStore. LavaCoder opened in the tilted view before the setting
+ * existed, so LavaCoder state saved before version 4 keeps that view.
+ */
+const migrate03to04: Migration = (oldState) => {
+  if (oldState.version < 4) {
+    const { uiStore, ...others } = oldState.state;
+    const isLavaCoder = others.unit?.name === "LavaCoder";
+    return {
+      version: 4,
+      state: {
+        ...others,
+        uiStore: isLavaCoder ? { ...uiStore, initialCameraView: "tilted" } : uiStore
+      }
+    };
+  }
+  return oldState as SerializedState;
+};
+
 // final migration function must be of type Migration to ensure we output SerializedState
 const migrations: Array<Migration|PartialMigration> = [
   migrate01to02,
   migrate02to03,
+  migrate03to04,
 ];
 
 export const migrate: Migration = (oldState: UnmigratedSerializedState) => {

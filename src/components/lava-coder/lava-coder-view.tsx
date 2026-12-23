@@ -46,7 +46,7 @@ const round6 = (value: number) => Math.round(value * 1000000) / 1000000;
 
 export const LavaCoderView = observer(function LavaCoderView_({ width, height, margin, running }: IProps) {
   const {
-    showLatLongButton, showRulerButton, verticalExaggeration,
+    initialCameraView, showLatLongButton, showRulerButton, verticalExaggeration,
     showMapType, showMapTypeTerrain, showMapTypeLabeledTerrain, showMapTypeStreet, mapType
   } = uiStore;
   const [lavaCoderElt, setLavaCoderElt] = useState<HTMLDivElement | null>(null);
@@ -65,7 +65,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   const {
     cameraMode, isAnimating, animateToCameraPitch, listenToCameraChange, setCameraMode, setDefaultCameraView, zoomIn,
     zoomOut
-  } = useCameraControls({ viewer, verticalExaggeration });
+  } = useCameraControls({ viewer, initialCameraView, verticalExaggeration });
 
   const { replaceBaseLayer } = useWorldImagery();
 

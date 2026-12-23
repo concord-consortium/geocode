@@ -9,7 +9,7 @@ import PointIconHover from "../../assets/lava-coder/point-icon-hover.asset.svg";
 import { uiStore } from "../../stores/ui-store";
 import { CartographicEventCallback } from "../../types/lava-coder/lava-coder-types";
 import { getCameraState } from "../../utilities/lava-coder/cesium-utils";
-import { kInitialCameraPitch, kMinCameraPitch } from "./use-camera-controls";
+import { kMinCameraPitch } from "./use-camera-controls";
 
 interface IProps {
   viewer: CesiumWidget | null;
@@ -56,14 +56,14 @@ export function useRulerMode({
   useEffect(() => {
     if (isRulerMode) {
       const { initialPitch } = getCameraState(viewer) || {};
-      initialRulerModePitch.current = initialPitch ?? kInitialCameraPitch;
+      initialRulerModePitch.current = initialPitch ?? kMinCameraPitch;
       // switch to overhead view and flatten the vertical exaggeration
       animateToCameraPitch(kMinCameraPitch, 1, true);
     }
     else if (!isRulerMode) {
       // restore the original pitch and the stored vertical exaggeration (the getter still returns
       // the temporary value until the animation ends)
-      animateToCameraPitch(initialRulerModePitch.current ?? kInitialCameraPitch, uiStore._verticalExaggeration, false);
+      animateToCameraPitch(initialRulerModePitch.current ?? kMinCameraPitch, uiStore._verticalExaggeration, false);
       initialRulerModePitch.current = null;
       firstPointStatic.current = null;
       secondPointCursor.current = null;

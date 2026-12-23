@@ -20,12 +20,13 @@ const viewer = () => cy.window().its("lavaCoderViewer", { timeout: 60000 }).shou
 const cameraValue = path => viewerValue(`camera.${path}`);
 const visibleButton = className => cy.get(`.${className}`).filter(":visible");
 
-function dragOnMap(dx, dy) {
+// Drags by (dx, dy), starting `startDx` to the right of the middle of the map.
+function dragOnMap(dx, dy, startDx = 0) {
   viewer().then(v => {
     const win = v.container.ownerDocument.defaultView;
     const canvas = v.scene.canvas;
     const rect = canvas.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
+    const x = rect.left + rect.width / 2 + startDx;
     const y = rect.top + rect.height / 2;
     const pointer = (type, px, py, buttons) => new win.PointerEvent(type, {
       bubbles: true, clientX: px, clientY: py, button: 0, buttons, isPrimary: true, pointerId: 1, pointerType: "mouse"
@@ -121,7 +122,8 @@ context("LavaCoder camera", () => {
       cameraValue("heading").then(heading => {
         visibleButton("rotate-heading-button").click();
         visibleButton("rotate-heading-button").should("have.class", "active");
-        dragOnMap(150, 0);
+        // A turn drag goes around the middle of the map, so it starts away from it
+        dragOnMap(0, 100, 100);
         cameraValue("heading").should("not.be.closeTo", heading, 0.01);
       });
       cameraValue("positionCartographic.longitude").then(longitude => {
@@ -133,7 +135,8 @@ context("LavaCoder camera", () => {
       cameraValue("pitch").then(pitch => {
         visibleButton("rotate-pitch-button").click();
         visibleButton("rotate-pitch-button").should("have.class", "active");
-        dragOnMap(0, 30);
+        // The view starts straight down, so only an upward drag can tilt it
+        dragOnMap(0, -30);
         cameraValue("pitch").should("not.be.closeTo", pitch, 0.01);
       });
 
