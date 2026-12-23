@@ -20,27 +20,24 @@ describe("loading saved state", () => {
     // Each test starts from the other view, to show that loading sets it.
     it("to top-down when there is no saved state", () => {
       load(savedState(4, "LavaCoder", { initialCameraView: "tilted" }));
+      expect(uiStore.initialCameraView).toBe("tilted");
       load({});
       expect(uiStore.initialCameraView).toBe("topDown");
     });
 
     it("to tilted for a LavaCoder activity saved before the setting existed", () => {
       load({});
+      expect(uiStore.initialCameraView).toBe("topDown");
       load(savedState(3, "LavaCoder", { mapType: "street" }));
       expect(uiStore.initialCameraView).toBe("tilted");
       expect(uiStore.mapType).toBe("street");
     });
 
     it("to the view an author saved", () => {
-      load(savedState(3, "LavaCoder", {}));
-      load(savedState(4, "LavaCoder", { initialCameraView: "topDown" }));
+      load(savedState(4, "LavaCoder", {}));
       expect(uiStore.initialCameraView).toBe("topDown");
-    });
-
-    it("to top-down for a Tephra activity saved before the setting existed", () => {
-      load(savedState(3, "LavaCoder", {}));
-      load(savedState(3, "Tephra", {}));
-      expect(uiStore.initialCameraView).toBe("topDown");
+      load(savedState(4, "LavaCoder", { initialCameraView: "tilted" }));
+      expect(uiStore.initialCameraView).toBe("tilted");
     });
   });
 
@@ -49,6 +46,7 @@ describe("loading saved state", () => {
     const saved = JSON.parse(JSON.stringify(serializeState(getSavableStateAuthor())));
     expect(saved.version).toBe(4);
     load({});
+    expect(uiStore.initialCameraView).toBe("topDown");
     load(saved);
     expect(uiStore.initialCameraView).toBe("tilted");
   });

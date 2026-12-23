@@ -163,7 +163,6 @@ context("LavaCoder camera", () => {
       cameraValue("positionCartographic.height").should(height => {
         expect(height).to.be.closeTo(homeHeight, homeHeight * 0.05);
       });
-      // Home undoes the tilt as well
       cameraValue("pitch").should("be.closeTo", -Math.PI / 2, 0.02);
 
       // Everything above should have happened during the eruption
