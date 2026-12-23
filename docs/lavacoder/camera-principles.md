@@ -26,7 +26,7 @@ The map opens with north up, looking straight down, from the height that fits th
 The island sits a little north-east of the middle of the map, clear of the buttons along
 the map's left and bottom edges. The Home button returns to that view. An author can choose a tilted view from
 the south instead, in Model options, and then Home returns to that. Activities saved before the choice existed
-keep the tilted view.
+open top-down too.
 
 **Why:** classroom feedback asked for a bird's-eye view. Straight down matches the maps students already
 know, and nothing is hidden behind a mountain.

@@ -39,7 +39,7 @@
         }
       },
       "expectedConvertedState": {
-        "version": 4,
+        "version": 3,
         "state": {
           "unit": {
             "name": "Tephra"
