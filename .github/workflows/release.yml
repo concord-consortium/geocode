@@ -26,4 +26,40 @@ jobs:
           aws s3 cp
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/version/${{ github.event.inputs.version }}/report-item/${{ env.SRC_FILE }}
           s3://${{ env.BUCKET }}/${{ env.PREFIX }}/report-item/${{ env.DEST_FILE }}
-
+  # Records the release in Rollbar's Deploys list, so Rollbar can tell which release introduced an error.
+  rollbar-deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # The version must be the commit SHA, to match the code version the build reports (see
+      # webpack.config.js). github.sha is the commit the workflow was dispatched from (usually master),
+      # not the release's, so look up the commit the tag points to.
+      - name: Find the release's commit
+        id: release-commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ github.event.inputs.version }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$VERSION" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - name: Notify Rollbar
+        id: rollbar
+        uses: rollbar/github-deploy-action@2.1.2
+        with:
+          # must match the environment rollbar-config.js assigns to the released path
+          environment: production
+          version: ${{ steps.release-commit.outputs.sha }}
+        env:
+          ROLLBAR_ACCESS_TOKEN: ${{ secrets.ROLLBAR_ACCESS_TOKEN }}
+      # The action passes when Rollbar can't be reached at all (its only check is for a "null" ID)
+      - name: Check that Rollbar recorded the deploy
+        env:
+          DEPLOY_ID: ${{ steps.rollbar.outputs.deploy_id }}
+        run: |
+          if [ -z "$DEPLOY_ID" ]; then
+            echo "::error::Rollbar did not record the deploy (no deploy_id returned)"
+            exit 1
+          fi
+          echo "Rollbar deploy $DEPLOY_ID"
