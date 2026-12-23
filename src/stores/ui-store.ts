@@ -10,6 +10,12 @@ export type LavaMapType = typeof LavaMapTypes[number];
 // The map type to start in, and to use when an unknown type is saved.
 const kDefaultMapType: LavaMapType = "terrain";
 
+export const LavaCameraViews = ["topDown", "tilted"] as const;
+export const LavaCameraViewStrings = LavaCameraViews.map((view) => view.toString());
+export type LavaCameraView = typeof LavaCameraViews[number];
+// The view the map starts in and the Home button returns to, and the one to use when an unknown view is saved.
+const kDefaultCameraView: LavaCameraView = "topDown";
+
 interface ILavaCoderRulerLine {
   points: [Cartesian2, Cartesian2];
   distance: number;
@@ -65,6 +71,7 @@ const UIStore = types.model("UI", {
   showMapTypeStreet: true,
   // current map type
   mapType: types.optional(types.enumeration(LavaMapTypes), kDefaultMapType),
+  initialCameraView: types.optional(types.enumeration(LavaCameraViews), kDefaultCameraView),
   // vertical exaggeration (1 = normal, 2 = 2x, 3 = 3x, etc)
   _verticalExaggeration: 3,
   // number of hundreds of pulses for each eruption. The actual number of pulses will be 100x this one.
@@ -160,6 +167,8 @@ const UIStore = types.model("UI", {
           (self[renamedKeys[key]] as any) = data[key] as any;
         } else if (key === "mapType" && !LavaMapTypes.includes(data[key])) {
           self.mapType = kDefaultMapType;
+        } else if (key === "initialCameraView" && !LavaCameraViews.includes(data[key])) {
+          self.initialCameraView = kDefaultCameraView;
         } else {
           (self[key] as any) = data[key] as any;
         }

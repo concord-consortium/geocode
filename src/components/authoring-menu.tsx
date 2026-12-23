@@ -4,7 +4,7 @@ import DatGui, { DatBoolean, DatButton, DatSelect, DatFolder, DatNumber } from "
 import Scenarios from "../assets/maps/scenarios.json";
 import { BlocklyAuthoring } from "../assets/blockly-authoring";
 import { IStoreish } from "../stores/stores.js";
-import { LavaMapTypeStrings, uiStore } from "../stores/ui-store";
+import { LavaCameraViewStrings, LavaMapTypeStrings, uiStore } from "../stores/ui-store";
 import * as strings from "../strings/components/authoring-menu";
 
 import "../css/dat-gui.css";
@@ -134,6 +134,8 @@ const AuthoringMenu: React.FC<IProps> = (props) => {
             <DatBoolean path="uiStore.showMapTypeStreet" label={strings.SHOW_MAP_TYPE_STREET} key="showMapTypeStreet" />
             <DatSelect path="uiStore.mapType" label={strings.INITIAL_MAP_TYPE} key="initialMapType"
               options={LavaMapTypeStrings} />
+            <DatSelect path="uiStore.initialCameraView" label={strings.INITIAL_CAMERA_VIEW} key="initialCameraView"
+              options={LavaCameraViewStrings} />
             <DatNumber path="uiStore.verticalExaggeration" label={strings.VERTICAL_EXAGGERATION} key="verticalExaggeration"
               min={1} max={5} step={1}/>
             <DatNumber

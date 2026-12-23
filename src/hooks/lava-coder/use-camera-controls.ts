@@ -1,8 +1,10 @@
-import { Cartesian2, Cartesian3, Math as CSMath, HeadingPitchRange } from "@cesium/core";
-import { CameraEventType, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
+import {
+  Cartesian2, Cartesian3, Cartographic, Math as CSMath, HeadingPitchRange, PerspectiveFrustum, Rectangle
+} from "@cesium/core";
+import { Camera, CameraEventType, CesiumWidget, ScreenSpaceEventHandler, ScreenSpaceEventType } from "@cesium/engine";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
-import { uiStore } from "../../stores/ui-store";
+import { LavaCameraView, uiStore } from "../../stores/ui-store";
 import { raiseOrbitPosition } from "../../utilities/lava-coder/camera-orbit";
 import {
   easedPortion, limitZoomInStep, limitZoomOutStep, lookPointLimit, zoomClickStep
@@ -14,15 +16,31 @@ export type CameraMode = "pitch" | "heading" | "panning";
 
 export const kDefaultCameraMode = "panning";
 
-const kInitialLookAtLng = -155.45;
-const kInitialLookAtLat = 19.40;
 const kInitialCameraHeading = CSMath.toRadians(0.0); // looking north
 export const kMinCameraPitch = CSMath.toRadians(-89.9); // -90 degrees pitch leads to discontinuity in Cesium
-export const kInitialCameraPitch = CSMath.toRadians(-50.0); // pitch down
 const kMaxCameraPitch = CSMath.toRadians(-15); // -15 degrees pitch is a reasonable limit for viewing the terrain
 const kMinDistanceAboveTerrain = 1000;
-const kInitialCameraRange = 130000;
 const kMaxDistanceAboveTerrain = 140000;
+
+// The tilted view looks at a point south of the island's center, from the south.
+const kTiltedLookAt = Cartesian3.fromDegrees(-155.45, 19.40);
+const kTiltedCameraPitch = CSMath.toRadians(-50.0); // pitch down
+const kTiltedCameraRange = 130000;
+
+// The top-down view looks straight down from the height that fits this rectangle in the map: the island's
+// extent, with a margin.
+const kIslandRectangle = Rectangle.fromDegrees(-156.12, 18.86, -154.76, 20.32);
+// The island sits a little east and north of the middle of the map, clear of the buttons along the map's left
+// and bottom edges. These are shares of half the map's width and half its height. Each is smaller than the
+// rectangle's margin on that side as a share of half the rectangle, so the shift never pushes the island off
+// the map, whatever the map's shape.
+const kTopDownShiftEast = 0.042;
+const kTopDownShiftNorth = 0.026;
+
+// The height from which the camera, looking straight down, fits the island in the map at its current shape.
+function getTopDownRange(camera: Camera) {
+  return Cartographic.fromCartesian(camera.getRectangleCameraCoordinates(kIslandRectangle)).height;
+}
 
 // The inputs Cesium zooms on, each with the event that starts it. Cesium gets its zoom inputs from this
 // list, and the hook listens for the same starts, so a new input can't skip forgetting the orbit point.
@@ -31,6 +49,22 @@ const kCesiumZoomInputs = [
   { input: CameraEventType.WHEEL, start: ScreenSpaceEventType.WHEEL },
   { input: CameraEventType.PINCH, start: ScreenSpaceEventType.PINCH_START }
 ];
+
+// The longitude and latitude the top-down view looks at: south-west of the island's middle by the shifts above.
+function topDownLookAt(camera: Camera, radius: number): [number, number] {
+  const center = Rectangle.center(kIslandRectangle);
+  const { frustum } = camera;
+  const { fovy, aspectRatio } = frustum instanceof PerspectiveFrustum ? frustum : ({} as Partial<PerspectiveFrustum>);
+  if (fovy == null || aspectRatio == null) return [center.longitude, center.latitude];
+
+  // half the height and width of the ground the map shows from the top-down height
+  const halfHeight = getTopDownRange(camera) * Math.tan(fovy / 2);
+  const halfWidth = halfHeight * aspectRatio;
+  return [
+    center.longitude - kTopDownShiftEast * halfWidth / (radius * Math.cos(center.latitude)),
+    center.latitude - kTopDownShiftNorth * halfHeight / radius
+  ];
+}
 
 function getAngleFromCenter(pos: Cartesian2, center: Cartesian2) {
   return Math.atan2(pos.y - center.y, pos.x - center.x);
@@ -49,18 +83,23 @@ const scratchUnitPosition = new Cartesian3();
 const scratchZoomPosition = new Cartesian3();
 
 interface IUseCameraControlsProps {
+  initialCameraView: LavaCameraView;
   verticalExaggeration: number;
   viewer: CesiumWidget | null;
 }
 
-export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraControlsProps) {
+export function useCameraControls({ viewer, initialCameraView, verticalExaggeration }: IUseCameraControlsProps) {
 
   const [cameraMode, setCameraMode] = useState<CameraMode>(kDefaultCameraMode);
   const animationInterval = useRef<number | null>(null);
+  // Sets the vertical exaggeration the running pitch animation would end at.
+  const settlePitchAnimation = useRef<(() => void) | null>(null);
   const cameraChangeReceivers = useRef<Map<string, () => void>>(new Map());
   // The point tilt and rotate drags turn the camera around. It is kept across those drags, even when
   // the ground hides it, and forgotten when anything else changes the view.
   const orbitPoint = useRef<Cartesian3 | null>(null);
+  // How far the camera may zoom out, set by updateMaxDistance.
+  const maxDistance = useRef(kMaxDistanceAboveTerrain);
 
   const forgetOrbitPoint = useCallback(() => {
     orbitPoint.current = null;
@@ -75,6 +114,27 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
     removeZoomListener.current?.();
     removeZoomListener.current = null;
   }, []);
+
+  // Stops a running pitch animation where it is, leaving the vertical exaggeration at its end value.
+  const cancelPitchAnimation = useCallback(() => {
+    if (animationInterval.current) {
+      window.clearInterval(animationInterval.current);
+      animationInterval.current = null;
+      settlePitchAnimation.current?.();
+    }
+  }, []);
+
+  // The user can always zoom back out to the view the Home button gives, so the limit follows the top-down
+  // view's height as the map changes shape. It is never below the camera, because Cesium's zoom pulls a camera
+  // that is beyond the limit in to it.
+  const updateMaxDistance = useCallback(() => {
+    if (!viewer) return;
+
+    const { camera } = viewer;
+    const topDownRange = initialCameraView === "topDown" ? getTopDownRange(camera) : 0;
+    maxDistance.current = Math.max(kMaxDistanceAboveTerrain, topDownRange, camera.positionCartographic.height);
+    viewer.scene.screenSpaceCameraController.maximumZoomDistance = maxDistance.current;
+  }, [initialCameraView, viewer]);
 
   // Cesium doesn't always send a camera changed event for client-triggered changes,
   // so we provide our own mechanism to listen for camera changes.
@@ -130,13 +190,21 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
 
     forgetOrbitPoint();
     cancelZoom();
-    const { camera } = viewer;
-    lookAtAndRelease(camera,
-      Cartesian3.fromDegrees(kInitialLookAtLng, kInitialLookAtLat),
-      new HeadingPitchRange(kInitialCameraHeading, kInitialCameraPitch, kInitialCameraRange)
-    );
+    cancelPitchAnimation();
+    const { camera, scene } = viewer;
+    let target = kTiltedLookAt;
+    let pitch = kTiltedCameraPitch;
+    let range = kTiltedCameraRange;
+    if (initialCameraView === "topDown") {
+      target = Cartesian3.fromRadians(...topDownLookAt(camera, scene.globe.ellipsoid.maximumRadius));
+      pitch = kMinCameraPitch;
+      range = getTopDownRange(camera);
+    }
+    updateMaxDistance();
+    lookAtAndRelease(camera, target, new HeadingPitchRange(kInitialCameraHeading, pitch, range));
     notifyCameraChange();
-  }, [cancelZoom, forgetOrbitPoint, notifyCameraChange, viewer]);
+  }, [cancelPitchAnimation, cancelZoom, forgetOrbitPoint, initialCameraView, notifyCameraChange, updateMaxDistance,
+      viewer]);
 
   const animateToCameraPitch = useCallback((pitch: number, exaggeration: number, isTemporary: boolean) => {
     if (!viewer) return;
@@ -160,6 +228,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
       window.clearInterval(animationInterval.current);
       animationInterval.current = null;
     }
+    settlePitchAnimation.current = () => uiStore.setTempVerticalExaggeration(isTemporary ? exaggeration : undefined);
 
     // end after a fixed number of steps, so the exaggeration still animates when the pitch doesn't change
     let step = 0;
@@ -170,7 +239,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
         window.clearInterval(interval);
         animationInterval.current = null;
         currentPitch = pitch;
-        uiStore.setTempVerticalExaggeration(isTemporary ? exaggeration : undefined);
+        settlePitchAnimation.current?.();
       }
       else {
         uiStore.setTempVerticalExaggeration(currentExaggeration);
@@ -277,13 +346,14 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
     const handleCesiumZoomStart = () => {
       forgetOrbitPoint();
       cancelZoom();
+      updateMaxDistance();
     };
     const handler = new ScreenSpaceEventHandler(viewer.scene.canvas);
     kCesiumZoomInputs.forEach(({ start }) => handler.setInputAction(handleCesiumZoomStart, start));
     return () => {
       handler.destroy();
     };
-  }, [cancelZoom, forgetOrbitPoint, viewer]);
+  }, [cancelZoom, forgetOrbitPoint, updateMaxDistance, viewer]);
 
   // What the zoom limits are measured against: the distance to the ground at screen center (undefined
   // when the center ray misses the globe), the camera's height, and how close the camera may come to
@@ -332,7 +402,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
     }
     else {
       travel = limitZoomOutStep({
-        requestedStep: requested, lookPointDistance, cameraHeight, maxDistance: kMaxDistanceAboveTerrain
+        requestedStep: requested, lookPointDistance, cameraHeight, maxDistance: maxDistance.current
       });
       if (travel > 0) {
         forgetOrbitPoint();
@@ -352,6 +422,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
   const zoom = useCallback((direction: ZoomDirection) => {
     if (!viewer) return;
 
+    updateMaxDistance();
     const { lookPointDistance, cameraHeight, minLookPointDistance } = measureZoom(viewer);
     const distance = lookPointDistance ?? cameraHeight;
     const running = zoomAnimation.current?.direction === direction ? zoomAnimation.current : null;
@@ -359,7 +430,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
     const step = direction === "in"
       ? zoomClickStep({ available: distance - pending - minLookPointDistance })
       : Math.min(zoomClickStep({ available: distance + pending }),
-                 Math.max(0, kMaxDistanceAboveTerrain - distance - pending));
+                 Math.max(0, maxDistance.current - distance - pending));
 
     if (!running) cancelZoom();
     if (step <= 0) return;
@@ -370,7 +441,7 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
     zoomAnimation.current = { direction, remaining: step, lastTime: performance.now() };
     // preUpdate runs before Cesium checks for camera changes, so each move is drawn in the frame that makes it.
     removeZoomListener.current = viewer.scene.preUpdate.addEventListener(stepZoom);
-  }, [cancelZoom, measureZoom, stepZoom, viewer]);
+  }, [cancelZoom, measureZoom, stepZoom, updateMaxDistance, viewer]);
 
   const zoomIn = useCallback(() => zoom("in"), [zoom]);
   const zoomOut = useCallback(() => zoom("out"), [zoom]);
@@ -396,7 +467,6 @@ export function useCameraControls({ viewer, verticalExaggeration }: IUseCameraCo
       controller.enableZoom = true;
       controller.zoomEventTypes = kCesiumZoomInputs.map(({ input }) => input);
       controller.minimumZoomDistance = kMinDistanceAboveTerrain;
-      controller.maximumZoomDistance = kMaxDistanceAboveTerrain;
     }
   }, [setDefaultCameraView, viewer]);
 

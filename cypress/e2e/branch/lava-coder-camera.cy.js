@@ -20,12 +20,13 @@ const viewer = () => cy.window().its("lavaCoderViewer", { timeout: 60000 }).shou
 const cameraValue = path => viewerValue(`camera.${path}`);
 const visibleButton = className => cy.get(`.${className}`).filter(":visible");
 
-function dragOnMap(dx, dy) {
+// Drags by (dx, dy), starting `startDx` to the right of the middle of the map.
+function dragOnMap(dx, dy, startDx = 0) {
   viewer().then(v => {
     const win = v.container.ownerDocument.defaultView;
     const canvas = v.scene.canvas;
     const rect = canvas.getBoundingClientRect();
-    const x = rect.left + rect.width / 2;
+    const x = rect.left + rect.width / 2 + startDx;
     const y = rect.top + rect.height / 2;
     const pointer = (type, px, py, buttons) => new win.PointerEvent(type, {
       bubbles: true, clientX: px, clientY: py, button: 0, buttons, isPrimary: true, pointerId: 1, pointerType: "mouse"
@@ -91,6 +92,24 @@ context("LavaCoder camera", () => {
     viewer().should(v => expect(v.scene.globe.tilesLoaded).to.equal(true));
   });
 
+  it("opens looking straight down at the whole island, with north up", () => {
+    cameraValue("pitch").should("be.closeTo", -Math.PI / 2, 0.02);
+    viewer().then(v => {
+      const Cartesian3 = v.camera.positionWC.constructor;
+      const { clientWidth, clientHeight } = v.scene.canvas;
+      const onMap = (lng, lat) => v.scene.cartesianToCanvasCoordinates(Cartesian3.fromDegrees(lng, lat));
+      // the island's northernmost, easternmost, southernmost and westernmost points
+      const [north, east, south, west] = [[-155.86, 20.27], [-154.81, 19.52], [-155.68, 18.91], [-156.06, 19.73]]
+        .map(([lng, lat]) => onMap(lng, lat));
+      [north, east, south, west].forEach(point => {
+        expect(point.x).to.be.within(0, clientWidth);
+        expect(point.y).to.be.within(0, clientHeight);
+      });
+      expect(north.y).to.be.lessThan(south.y);
+      expect(east.x).to.be.greaterThan(west.x);
+    });
+  });
+
   it("removes all of an imagery layer's tile imagery, even when it was split", () => {
     viewer().then({ timeout: 30000 }, v => removeLayerAsItBecomesReady(v)).then(result => {
       // If this fails, Cesium no longer splits a layer's tile imagery and the test needs another way to do it
@@ -121,7 +140,8 @@ context("LavaCoder camera", () => {
       cameraValue("heading").then(heading => {
         visibleButton("rotate-heading-button").click();
         visibleButton("rotate-heading-button").should("have.class", "active");
-        dragOnMap(150, 0);
+        // A turn drag goes around the middle of the map, so it starts away from it
+        dragOnMap(0, 100, 100);
         cameraValue("heading").should("not.be.closeTo", heading, 0.01);
       });
       cameraValue("positionCartographic.longitude").then(longitude => {
@@ -133,7 +153,8 @@ context("LavaCoder camera", () => {
       cameraValue("pitch").then(pitch => {
         visibleButton("rotate-pitch-button").click();
         visibleButton("rotate-pitch-button").should("have.class", "active");
-        dragOnMap(0, 30);
+        // The view starts straight down, so only an upward drag can tilt it
+        dragOnMap(0, -30);
         cameraValue("pitch").should("not.be.closeTo", pitch, 0.01);
       });
 
@@ -142,6 +163,7 @@ context("LavaCoder camera", () => {
       cameraValue("positionCartographic.height").should(height => {
         expect(height).to.be.closeTo(homeHeight, homeHeight * 0.05);
       });
+      cameraValue("pitch").should("be.closeTo", -Math.PI / 2, 0.02);
 
       // Everything above should have happened during the eruption
       blocksTab.getPauseButton().should("exist");
