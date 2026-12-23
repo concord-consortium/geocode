@@ -85,10 +85,16 @@ function isInjectedScriptItem(item, pageUrl) {
   var trace = item && item.body && (item.body.trace || (item.body.trace_chain && item.body.trace_chain[0]));
   var frames = trace && trace.frames;
   if (!frames || !frames.length) return undefined;
+  var frameCount = 0;
   for (var i = 0; i < frames.length; ++i) {
-    if (frames[i].filename !== pageUrl || frames[i].lineno !== 1) return false;
+    var filename = frames[i].filename;
+    // A frame with no URL, such as Safari's "[native code]" or "(unknown)", only shows that the error
+    // passed through a built-in or eval. isInjectedScriptError skips those lines too.
+    if (typeof filename !== "string" || !/^[a-z][a-z0-9+.-]*:/i.test(filename)) continue;
+    if (filename !== pageUrl || frames[i].lineno !== 1) return false;
+    ++frameCount;
   }
-  return true;
+  return frameCount > 0;
 }
 
 /*

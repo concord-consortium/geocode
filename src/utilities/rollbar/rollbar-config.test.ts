@@ -195,6 +195,14 @@ describe("getRollbarConfig", () => {
     expect(config.checkIgnore(true, [], itemWith(frame(framePage, 7)))).toBe(false);
     expect(config.checkIgnore(true, [], itemWith({ filename: framePage, lineno: null }))).toBe(false);
     expect(config.checkIgnore(true, [], itemWith(frame("https://example.com/", 1)))).toBe(false);
+    // frames with no URL are skipped, e.g. Safari's frame for a built-in the injected script called
+    const native = { filename: "[native code]", lineno: null, method: "forEach" };
+    const unknown = { filename: "(unknown)", lineno: null, method: "eval code" };
+    expect(config.checkIgnore(true, [], itemWith(frame(framePage, 1), native, frame(framePage, 1)))).toBe(true);
+    expect(config.checkIgnore(true, [], itemWith(unknown, frame(framePage, 1)))).toBe(true);
+    expect(config.checkIgnore(true, [], itemWith(frame(bundle, 2), native, frame(framePage, 1)))).toBe(false);
+    // but they aren't enough on their own
+    expect(config.checkIgnore(true, [], itemWith(native, unknown))).toBe(false);
     // a chain of errors is judged by its first trace
     const chainOf = (...traces: object[][]) => ({ body: { trace_chain: traces.map(frames => ({ frames })) } });
     expect(config.checkIgnore(true, [], chainOf([frame(framePage, 1)], [frame(bundle, 2)]))).toBe(true);
