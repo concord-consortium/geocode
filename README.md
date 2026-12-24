@@ -190,46 +190,42 @@ The GeoCoder model has many authoring options that affect how the model runs and
 
 ## Deployment
 
-Production releases to S3 are based on the contents of the `/dist` folder and are built automatically by GitHub Actions for each branch pushed to GitHub and each merge into production.
+GitHub Actions builds every branch and tag pushed to GitHub and deploys the contents of `/dist` to S3:
 
-Merges into production are deployed to http://geocode-app.concord.org.
+- Branches are deployed to `https://models-resources.concord.org/geocode-app/branch/<name>/`. A leading
+  ticket prefix is dropped from the name, so `geocode-123-feature` is deployed as `feature`.
+- Tags are deployed to `https://models-resources.concord.org/geocode-app/version/<tag>/index.html`.
+- Production, at https://geocode-app.concord.org/, serves whichever tagged build the Release workflow
+  last copied to it.
 
-Other branches are deployed to http://geocode-app.concord.org/branch/<name>.
+The report-item-interactive is deployed next to the main app, at `report-item/index.html`.
 
-You can view the status of all the branch deploys [here](https://app.travis-ci.com/github/concord-consortium/geocode/builds/).
+You can follow the builds at https://github.com/concord-consortium/geocode/actions.
 
-The report-item-interactive is deployed next to the main app in a file called `report-item.html` eg: http://geocode-app.concord.org/branch/<name>/report-item.html
+### Releasing
 
-To deploy a production release:
+The `geocode-release` skill in `.claude/skills/geocode-release` walks through a release
+step by step, with the checks to run after each one. In outline:
 
-1. Make sure all of the stories for the release are accepted and PRs are merged.
-2. Run `npm version [major.minor.patch]` (for example, `npm version 5.8.0`) to update the version number in package.json and package-lock.json, create a commit with this change, and create a tag. It isn't necessary to add the `v` prefix, the version command does that automatically. This will make a tag called `v5.8.0`
-3. Push the updated tag: `git push` and `git push origin v[major.minor.patch]`
-4. GitHub actions will automatically start building and deploying the branch when it is pushed, and the tag. You can track the progress here:
-https://github.com/concord-consortium/geocode/actions
-5. Generate the release notes.
-    1. You need to check out: https://github.com/concord-consortium/dev-templates
-    2. Go into the scripts folder `cd scripts` and run `npm i`
-    3. Create a `.env` file in the scripts folder to include a `PT_TOKEN=<token>`.
-    4. You can get the PT token from https://www.pivotaltracker.com/profile and then copy the API TOKEN.
-    5. Run the release notes script: `npm run release-notes <pt label>`. The `pt label` is usually `clue-[major.minor.patch]`. This output is for the GitHub release.
-    6. Run the release notes script again for slack: `npm run release-notes <pt label> slack`. This changes the formatting so it can be pasted into Slack.
-6. Create a GitHub release and add the release notes.
-    1. Go to https://github.com/concord-consortium/geocode/releases
-    2. Click "Draft a new release"
-    3. Choose the tag that you pushed before `v[major.minor.patch]`
-    4. Give it a title like: "Version [major.minor.patch] - Released [Date of planned release]"
-    5. Paste in the non-slack release notes from the script for the description
-    6. Click publish release
-7. Do the release: run a GitHub action with the tag name.
-    1. Go to https://github.com/concord-consortium/geocode/actions
-    2. Click on "Release Production"
-    3. Click on "Run Workflow"
-    4. Fill the dialog with the tag `v[major.minor.patch]`
-    5. Click the "Run Workflow"
-8. Open an activity that is using the interactive and ensure that it works as expected.
-9. If everything works correctly, notify the slack channel #releases.
-The message should be the slack formatted release notes along with the date and time of the planned release. To paste the message into slack and get the formatting working correctly you have to into your slack settings/advanced section and tick the box: `Format messages with markup`. Usually we include a link to the github release notes in the slack message.
+1. Make sure the stories for the release have been tested on the `master` build and accepted, and that
+   their PRs are merged.
+2. Write the release notes from the PRs merged since the last release.
+3. On an `update-to-[major.minor.patch]` branch, run `npm version --no-git-tag-version [major.minor.patch]`
+   to update `package.json` and `package-lock.json`. Open a PR with that change and merge it.
+4. Tag the merge commit and push the tag: `git tag -a v[major.minor.patch] -m "Version v[major.minor.patch]"`,
+   then `git push origin v[major.minor.patch]`. GitHub Actions builds the tag and deploys it to its
+   `version/` folder.
+5. Check the tagged build at its `version/` URL.
+6. Run the Release workflow with the tag (`v[major.minor.patch]`) as its `version` input, from the Actions
+   page or with `gh workflow run release.yml -f version=v[major.minor.patch]`. It copies the tagged build's
+   `index-top.html` to production.
+7. Check that https://geocode-app.concord.org/ works, and open an activity that embeds GeoCode.
+8. Create a GitHub release for the tag at https://github.com/concord-consortium/geocode/releases, titled
+   "Version [major.minor.patch] - released [date]", with the release notes as its description.
+9. Announce the release in the Slack channel #releases, with the release notes and a link to the GitHub
+   release.
+
+To go back to an earlier release, run the Release workflow again with that release's tag.
 
 ### Error reporting
 
