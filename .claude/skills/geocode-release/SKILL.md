@@ -96,13 +96,22 @@ Slack self-DM.
    - If the version exists under a different number than the one agreed in step 4, ask the user to
      rename it.
    - Agree a release date (default today). It goes in the GitHub release title and the Jira
-     version.
+     version. Ask whether production has to be updated by a particular date; a deadline decides
+     what happens at the Phase 5 checkpoint if a story is still in review.
+
+   Run every Jira search in this skill through a subagent that reports only the fields asked
+   for (see [Jira searches](#jira-searches)). A direct search of a 30-issue version returns
+   tens of thousands of tokens.
 
 6. **Find the release tracking issue:** `project = GEOCODE AND issuetype = Release AND
    fixVersion = "{version}"`. Note its key as `{release-key}`; the version commit and PR title
-   carry it. If its summary names an old version number, or it isn't in the active sprint or In
-   Progress, offer to fix that (gated Jira edits). If there is none, say so and carry on without a
-   key; don't create one.
+   carry it. If its summary or description names an old version number, or it isn't in the active
+   sprint or In Progress, offer to fix that (gated Jira edits). If there is none, say so and carry
+   on without a key; don't create one.
+
+   Two transitions on the release issue are named "In Progress", so asking for the status by
+   name is refused as ambiguous. The refusal lists both transition ids; pass either one as the
+   id, since both land in In Progress.
 
 ## Phase 2: Release Notes
 
@@ -120,28 +129,29 @@ Slack self-DM.
    several stories, and one story several PRs.
 
 3. **Add the issues already on the fix version** (Phase 1, step 5) that no PR matched. The
-   candidate list is the union. Have a subagent fetch summary, issue type and status for all of
-   them and report only those fields, since Jira responses are large.
+   candidate list is the union. Fetch summary, issue type, status and Fix Version for all of
+   them (see [Jira searches](#jira-searches)).
 
-4. **Walk through the items one at a time.** Don't batch them and don't ask for approval of the
-   whole list. Text written in the same turn as an `AskUserQuestion` call isn't shown, so put each
-   item's details in the `preview` of every option:
+4. **Walk through the items one at a time.** Don't ask for approval of the whole list. Each item
+   is one `AskUserQuestion` call holding two questions, Section and Title. Text written in the
+   same turn as the call isn't shown, and option previews aren't available, so everything the
+   user needs goes in the question text and the option descriptions.
+
+   Before writing an item's question, read enough of its PR to say what a user would see, and
+   check anything the section depends on (for a bug, whether the released version has it:
+   `git grep` or `git log` against `v{previous}`). Check the suggested title against the PR too.
+   A title that misstates the change is easy to approve.
+
+   **Section question:**
    ```
-   Item 3/27: GEOCODE-181 (Bug) — Jira: Done
-
-   | Source        | Title          |
-   |---------------|----------------|
-   | AI suggestion | {ai_title}     |
-   | Jira          | {jira_summary} |
-   | PR            | {pr_title}     |
-
-   PR #473. {one or two lines: what a user would see, anything that bears on the section}
+   Item 3/35: GEOCODE-181 (Bug, Done, PR #473). {One or two sentences: what a user
+   would see, and anything that bears on the section.} Which release notes section?
    ```
-   Strip Jira keys from PR titles. If the issue isn't Done, add ⚠️ and its status to the first line.
-
-   **Section question:** "Item N/M: GEOCODE-NNN ({type}) — which section?" with options Features /
-   Bug Fixes / Under the Hood / Exclude, the recommended one first. Recommend from what users will
-   see, not from the issue type alone:
+   Options are Features / Bug Fixes / Under the Hood / Exclude, the recommended one first, each
+   with a one-line reason as its description. Name the PR's author when it isn't the user. If
+   the issue isn't Done, or isn't on the fix version, say so at the start of the question with
+   ⚠️, and say that including it adds it to the version. Recommend from what users will see, not
+   from the issue type alone:
    - New or changed behavior a user would notice → **Features**.
    - Something that was broken in a released version → **Bug Fixes**.
    - A fix to something no release has shipped → **Exclude**. Users never saw the bug. (A problem
@@ -150,18 +160,27 @@ Slack self-DM.
      Hood** when they affect the shipped app, otherwise **Exclude**.
    - Docs, agent notes and planning documents → **Exclude**.
 
-   **If included, a Title question:** options in this order: AI suggestion, Jira, PR, each with
-   its full title as the option `description`. The user types their own in "Other". Titles are
-   short and say what a user gets.
+   **Title question,** in the same call: "GEOCODE-NNN: which title? (Skip if excluded; type your
+   own in Other.)" Options in this order: AI suggestion, Jira, PR, each with its full title as
+   the option `description`, and Jira keys stripped from PR titles. If the user excludes the
+   item, ignore the title answer.
 
-   **If excluded, a Fix Version question:** "Should GEOCODE-NNN's Fix Version be this release?"
-   Recommend Yes when the work is complete in this release even though it isn't in the notes, No
-   when more work will follow or it shipped earlier.
+   **Titles** are short and say what a user gets. GeoCode is three units, so a title for a change
+   to one unit starts with the unit, as in "LavaCoder: Ruler line stays visible where it crosses
+   higher ground". A change to all three, such as a dependency update or faster startup, has no
+   prefix. Say which you chose when it's a judgment call.
+
+   **Fix Version** is asked only for an item that isn't already on the version. Including such
+   an item adds it. If the user excludes it, ask in place of the Title question: "Should
+   GEOCODE-NNN's Fix Version be set to {version}?" Recommend Yes when the work is complete in this
+   release even though it isn't in the notes, No when more work will follow or it shipped earlier.
+   An excluded item that is already on the version stays on it.
 
    After each item, confirm it in one line: `✓ GEOCODE-181 → Bug Fixes: "…"`.
 
-5. **PRs with no Jira key:** show the PR title, recommend Exclude for docs and maintenance, and
-   offer Under the Hood.
+5. **PRs with no Jira key:** one question each, with the PR title and what it changes. Recommend
+   Exclude for docs, CI and maintenance, and offer Under the Hood. Up to four of these can share
+   one `AskUserQuestion` call.
 
 6. **Assemble the notes:**
    ```markdown
@@ -178,9 +197,11 @@ Slack self-DM.
    an item with no key the form `- **Title**`.
 
 7. **Show the full notes for approval** as a markdown code block and end the turn with a plain
-   question, not `AskUserQuestion` (the notes are too long for a preview). In the same message,
-   list the Jira edits step 8 will make, so one reply can approve both. Expect edits: this is
-   where the user reads the notes as a whole.
+   question, not `AskUserQuestion` (the notes are too long for one). In the same message, list
+   the titles that differ from what the user picked, the unit prefixes that were judgment calls,
+   and the Jira edits step 8 will make, so one reply can approve all of it. Count the items from
+   the assembled text, not from memory. Expect edits: this is where the user reads the notes as
+   a whole.
 
    Save the approved notes to a file outside the repository (the session's temp directory), for
    Phases 3 and 6. A release can span sessions, so tell the user where it is.
@@ -210,9 +231,10 @@ Slack self-DM.
    Don't edit the files by hand, and don't drop `--no-git-tag-version`: the tag belongs on the
    merge commit (Phase 4), not on this branch.
 
-3. **Build and test:** `npm run build` (lint, production build, ES2022 bundle-syntax check) and
-   `npm test`. Stop if either fails. The tag's CI run builds the same way, so a failure here would
-   fail the deploy. Don't commit `dist/`.
+3. **Build and test:** `NODE_OPTIONS=--max-old-space-size=4096 npm run build` (lint, production
+   build, ES2022 bundle-syntax check) and `npm test`. The heap setting is the one CI uses for
+   the production build. Stop if either fails. The tag's CI run builds the same way, so a failure
+   here would fail the deploy. Don't commit `dist/`.
 
 4. **Check the diff** is only the version lines in the two files: `git diff --stat`.
 
@@ -225,7 +247,8 @@ Slack self-DM.
 
 7. **Tell the user** the PR's URL and that Phase 4 follows the merge. The PR's CI run includes
    Cypress; if a job stalls with no steps run, check `https://www.githubstatus.com` before
-   suspecting the change. Don't merge the PR yourself.
+   suspecting the change. Don't merge the PR yourself. GitHub may show the PR as needing a
+   review; whether to get one or bypass the rule is the user's call.
 
 ## Phase 4: Tag
 
@@ -243,6 +266,10 @@ Slack self-DM.
    `HEAD` should be the version PR's merge commit. If other PRs merged after it, tell the user and
    ask whether the tag goes on `HEAD` (their changes ship, and the notes may need them) or on the
    version merge commit.
+
+   There is no need to wait for `master`'s own CI run on the merge commit. The tag push starts a
+   separate run that builds the tag from scratch and deploys to a different folder, and no
+   automation adds a commit after the merge.
 
 3. **Create the tag locally and check it:**
    ```bash
@@ -280,20 +307,52 @@ Slack self-DM.
 **Goal:** production serves the tagged build.
 
 1. **Smoke-check the tagged build.** This is the only look anyone gets at the exact build that
-   production will serve. Open
-   `https://models-resources.concord.org/geocode-app/version/v{version}/index.html` with each of
-   `?unit=Tephra`, `?unit=Seismic` and `?unit=LavaCoder`, with browser tools if they're available
-   and otherwise by asking the user. For each: the page loads, the blocks and the map appear, the
-   starter program runs, and the console shows no errors. Leave LavaCoder on its default Terrain
-   map type; Terrain with Labels uses metered imagery. Report what was checked and what wasn't.
+   production will serve. Use browser tools if they're available, and otherwise ask the user.
+   For each unit: the page loads, the blocks and the map appear, a program runs, and the console
+   shows no errors. Leave LavaCoder on its default Terrain map type; Terrain with Labels uses
+   metered imagery. Report what was checked and what wasn't.
+
+   The `unit` URL parameter hides Model options and loads no program, so to run one, open
+   `https://models-resources.concord.org/geocode-app/version/v{version}/index.html` with no
+   parameters. It opens in Tephra. Open Model options (top right of the page), then:
+
+   | Unit | Set in Model options | A good run shows |
+   |------|----------------------|------------------|
+   | Tephra | Initial code: Nested loops | tephra colored on the map |
+   | LavaCoder | Unit: LavaCoder, then Initial code: Molasses Multirun | five eruptions, a vent marker, "Run n" labels, and five rows in the Multirun tab |
+   | Seismic | none: no starter program is a Seismic one | load `?unit=Seismic` and check that the blocks and map appear |
+
+   Click Reset before changing the unit. The menu's selects are in the page only while the menu
+   is open. Changing the unit keeps the blocks already in the workspace, so set Initial code
+   after Unit.
 
 2. **Checkpoint: release now, or pause for team testing?** Ask the user. Recommend pausing when
    the release is large or carries risky changes (a major dependency upgrade, changes to how
    activities load or save), and releasing now when it is a few already-tested stories.
 
-   **If pausing:** give the user the tagged build's URL and draft a short message asking the team
-   to test it (gated if Claude posts it; follow [Slack Posts](#slack-posts)). Then stop. Resume
-   with `/geocode-release deploy {version}` once testing is done.
+   If a story on the version is still in review, say which, and use the deadline from Phase 1 to
+   frame the choice: hold production until it's reviewed, or until the deadline, whichever comes
+   first.
+
+   **If pausing:** give the user the tagged build's URL and draft a message asking the team to
+   test it (gated; follow [Slack Posts](#slack-posts), and ask which channel, since it goes to the
+   project team and not to `#releases`). Then stop. Resume with `/geocode-release deploy
+   {version}` once testing is done, and read the message's thread for replies first. The message:
+
+   ```markdown
+   GeoCode v{version} is ready for testing at {tagged build URL}?unit=LavaCoder
+
+   {Two or three sentences: what the release is mostly about, and anything risky in it.}
+
+   If you're working on {day and date}, please give it a smoke test and reply here with anything
+   that looks wrong. It will be promoted to production on {day, part of day and date}.
+
+   {The release notes, with every Jira key linked as in Phase 6, step 2.}
+
+   The Tephra and Seismic units are at the same address with `?unit=Tephra` and `?unit=Seismic`.
+   ```
+
+   Write days and dates out. "Tomorrow" is wrong for anyone who reads it a day later.
 
    **If testing finds a problem:** production hasn't changed, so nothing needs undoing. Once the
    fix is merged to `master`, release it as the next patch version, starting again from Phase 1
@@ -415,6 +474,18 @@ deploy of the old commit in Rollbar, which is accurate. Afterwards, tell the tea
 (gated), and if the GitHub release for `v{version}` was already published, ask the user whether to
 mark it as a pre-release or delete it.
 
+## Jira searches
+
+Jira search results carry far more than the fields asked for, so give each search to a subagent
+with the JQL, the fields to request, an instruction not to edit anything, and the exact list to
+report back (for example: the count, the keys in order, and key, type, status, assignee and
+summary for each issue that isn't Done). Use the site `concord-consortium.atlassian.net` as the
+`cloudId`.
+
+Single edits (a Fix Version, a status change) can be made directly. Read the changed field back
+from the edit's own response or from the next search. Delegate edits to a subagent when there
+are more than a handful.
+
 ## Slack Posts
 
 Every message to a channel or to anyone but the developer goes through these steps:
@@ -456,4 +527,9 @@ If the release notes file from Phase 2 is gone, rebuild the notes from the versi
 | Treating "the run succeeded" as "production changed" | Run the curl check. |
 | Posting bare `GEOCODE-NNN` keys to Slack | Link every key. |
 | Asking the user to approve all the release notes items at once | One item at a time, then the assembled notes as a whole. |
+| Putting an item's details in text before the question, or in an option preview | Neither is shown. Put them in the question text and option descriptions. |
+| A release note that doesn't say which unit it's about | Start it with the unit, e.g. "LavaCoder: …", unless it applies to all three. |
+| Running a Jira search directly | Give it to a subagent that reports only what's needed. |
+| Smoke-testing with `?unit=…` and finding no program to run | Load the page with no parameters and pick the unit and starter program in Model options. |
+| Waiting for `master`'s CI run before tagging | Not needed; the tag gets its own run. |
 | Testing LavaCoder in Terrain with Labels | Stay in Terrain; the other map type is metered. |
