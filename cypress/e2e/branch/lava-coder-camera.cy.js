@@ -136,9 +136,9 @@ context("LavaCoder camera", () => {
     moveOnMap();
     mapCursorShouldBe("crosshair");
 
+    // The camera cursor comes back as soon as the mode ends, without waiting for the mouse to move
     visibleButton("lat-long-button").click();
     visibleButton("lat-long-button").should("not.have.class", "active");
-    moveOnMap();
     mapCursorShouldBe("all-scroll");
   });
 

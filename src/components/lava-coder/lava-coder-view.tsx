@@ -188,7 +188,9 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
   }
 
   const containerStyle: React.CSSProperties = { width, height, margin };
-  const simulationStyle = { cursor: isOverVentMarker ? "pointer" : cursor };
+  // the stored cursor is only refreshed when the mouse moves over the globe, so it can outlast its mode
+  const modeCursor = isNormalMode ? undefined : cursor;
+  const simulationStyle = { cursor: isOverVentMarker ? "pointer" : modeCursor };
 
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
