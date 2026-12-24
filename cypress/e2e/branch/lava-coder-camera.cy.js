@@ -39,6 +39,24 @@ function dragOnMap(dx, dy, startDx = 0) {
   });
 }
 
+// Moves the mouse to the middle of the map.
+function moveOnMap() {
+  viewer().then(v => {
+    const win = v.container.ownerDocument.defaultView;
+    const canvas = v.scene.canvas;
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new win.PointerEvent("pointermove", {
+      bubbles: true, clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0, buttons: 0,
+      isPrimary: true, pointerId: 1, pointerType: "mouse"
+    }));
+  });
+}
+
+// Retries, since the cursor changes in a render after the mouse moves.
+const mapCursorShouldBe = cursor => cy.window().its("lavaCoderViewer").should(v => {
+  expect(v.container.ownerDocument.defaultView.getComputedStyle(v.scene.canvas).cursor).to.equal(cursor);
+});
+
 // Lists each loaded tile's imagery entries, by layer.
 function tileImageryLayers(v) {
   const tiles = [];
@@ -108,6 +126,20 @@ context("LavaCoder camera", () => {
       expect(north.y).to.be.lessThan(south.y);
       expect(east.x).to.be.greaterThan(west.x);
     });
+  });
+
+  it("shows the Lat/Long cursor over the map in place of the camera cursor", () => {
+    mapCursorShouldBe("all-scroll");
+
+    visibleButton("lat-long-button").click();
+    visibleButton("lat-long-button").should("have.class", "active");
+    moveOnMap();
+    mapCursorShouldBe("crosshair");
+
+    // The camera cursor comes back as soon as the mode ends, without waiting for the mouse to move
+    visibleButton("lat-long-button").click();
+    visibleButton("lat-long-button").should("not.have.class", "active");
+    mapCursorShouldBe("all-scroll");
   });
 
   it("removes all of an imagery layer's tile imagery, even when it was split", () => {
