@@ -165,10 +165,10 @@ Slack self-DM.
    the option `description`, and Jira keys stripped from PR titles. If the user excludes the
    item, ignore the title answer.
 
-   **Titles** are short and say what a user gets. GeoCode is three units, so a title for a change
-   to one unit starts with the unit, as in "LavaCoder: Ruler line stays visible where it crosses
-   higher ground". A change to all three, such as a dependency update or faster startup, has no
-   prefix. Say which you chose when it's a judgment call.
+   **Titles** are short and say what a user gets. GeoCode is three units, and the notes group
+   items by unit (step 6), so a title doesn't name its unit. In each question, say which unit the
+   item belongs to: Tephra, Seismic, LavaCoder, or all units for a change such as a dependency
+   update or faster startup. Say so when the unit is a judgment call.
 
    **Fix Version** is asked only for an item that isn't already on the version. Including such
    an item adds it. If the user excludes it, ask in place of the Title question: "Should
@@ -185,16 +185,25 @@ Slack self-DM.
 6. **Assemble the notes:**
    ```markdown
    ### ✨ Features & Improvements:
+   _LavaCoder_
    - **GEOCODE-153:** Title here
 
    ### 🐞 Bug Fixes:
+   _LavaCoder_
    - **GEOCODE-181:** Title here
 
+   _All units_
+   - **GEOCODE-139:** Title here
+
    ### 🛠️ Under the Hood:
-   - **GEOCODE-180:** Title here
+   _All units_
+   - **GEOCODE-177:** Title here
    ```
-   Order items by numeric key within each section, include only sections that have items, and give
-   an item with no key the form `- **Title**`.
+   Within each section, group the items under an italic sub-heading for their unit, with the
+   single units first and "All units" last. Keep the sub-heading even when a section has one
+   group, since it is what says which unit the items are for. Order items by numeric key within
+   each group, include only sections and groups that have items, and give an item with no key the
+   form `- **Title**`.
 
 7. **Show the full notes for approval** as a markdown code block and end the turn with a plain
    question, not `AskUserQuestion` (the notes are too long for one). In the same message, list
@@ -322,9 +331,10 @@ Slack self-DM.
    | LavaCoder | Unit: LavaCoder, then Initial code: Molasses Multirun | five eruptions, a vent marker, "Run n" labels, and five rows in the Multirun tab |
    | Seismic | none: no starter program is a Seismic one | load `?unit=Seismic` and check that the blocks and map appear |
 
-   Click Reset before changing the unit. The menu's selects are in the page only while the menu
-   is open. Changing the unit keeps the blocks already in the workspace, so set Initial code
-   after Unit.
+   LavaCoder's map can stay black for ten seconds or more before the island draws, longer in a
+   background tab, so wait before judging it. Click Reset before changing the unit. The menu's
+   selects are in the page only while the menu is open. Changing the unit keeps the blocks
+   already in the workspace, so set Initial code after Unit.
 
 2. **Checkpoint: release now, or pause for team testing?** Ask the user. Recommend pausing when
    the release is large or carries risky changes (a major dependency upgrade, changes to how
@@ -354,10 +364,33 @@ Slack self-DM.
 
    Write days and dates out. "Tomorrow" is wrong for anyone who reads it a day later.
 
-   **If testing finds a problem:** production hasn't changed, so nothing needs undoing. Once the
-   fix is merged to `master`, release it as the next patch version, starting again from Phase 1
-   and folding this version's notes into the new one. Leave the `v{version}` tag in place, move
-   its Jira issues to the new version, and never publish a GitHub release for it.
+   **If testing finds a problem:** production hasn't changed, so nothing needs undoing. A fix
+   needs a Jira issue with this Fix Version, for tracking, and its key in the PR title. It gets a
+   release note only if a released version had the bug. Once the fix is merged to `master`, ask
+   the user which way to ship it:
+
+   - **Re-tag `v{version}`.** The usual choice while nothing is published: production still
+     serves the previous version and there is no GitHub release for `v{version}`. `package.json`
+     already has the version, so there is no new version PR, and the rebuilt build replaces the
+     old one at the same `version/v{version}/` URL that testers already have.
+     1. Update `master` and check that `v{version}..HEAD` holds only the fix.
+     2. Delete the tag locally and on the remote, then create and push it again on the new
+        `HEAD` (both pushes gated; show the commands and both commits):
+        ```bash
+        git tag -d v{version}
+        git push origin --delete v{version}
+        git tag -a v{version} -m "Version v{version}" <merge commit>
+        git push origin v{version}
+        ```
+     3. Carry on from Phase 4, step 5: watch the tag's CI run, confirm the build is served, and
+        repeat the smoke check, including what the fix changed. The app bundle's file name
+        changes when the new build is live.
+
+     Anyone who fetched the old tag keeps it until they run `git fetch --tags --force`.
+   - **Release the next patch version.** Required once a GitHub release for `v{version}` exists
+     or production has served it. Start again from Phase 1, fold this version's notes into the
+     new one, move its Jira issues to the new version, leave the `v{version}` tag in place, and
+     never publish a GitHub release for it.
 
 3. **Update production** (gated): [dispatch, watch and verify](#dispatch-watch-verify)
    `release.yml` with `version=v{version}`.
@@ -386,20 +419,25 @@ Do these only after Phase 5 has verified that production serves `v{version}`.
    It is available at https://geocode-app.concord.org/ and https://geocode-app.concord.org/version/v{version}/index.html
 
    ### ✨ Features & Improvements:
+   _LavaCoder_
    - **[GEOCODE-153](https://concord-consortium.atlassian.net/browse/GEOCODE-153):** Title here
 
    ### 🐞 Bug Fixes:
+   _LavaCoder_
    - **[GEOCODE-181](https://concord-consortium.atlassian.net/browse/GEOCODE-181):** Title here
 
    Release notes: {GitHub release URL}
 
    cc: {people}
    ```
-   - Same items, titles and order as the GitHub release.
+   - Same items, titles, groups and order as the GitHub release.
    - Every item starts with `- `, and every Jira key is a link. A bare key makes the Jira bot post
      a card for each item.
-   - For the cc line, find the previous release's post in `#releases` (search "GeoCode v"), list
-     who it cc'd, and ask the user who to cc this time.
+   - For the cc line, find the previous release's post in `#releases` (search "GeoCode was just
+     released"), look up the people it cc'd with `mcp__slack__users_search`, and ask the user who
+     to cc this time. Write each as `<@USERID>`.
+   - Publish the GitHub release first, so the post's release link works.
+   - Ask whether the same post should also go to the project's own channel.
 
 3. **Check for unfinished issues:** `project = GEOCODE AND fixVersion = "{version}" AND
    statusCategory != Done ORDER BY key`. The release tracking issue is expected here. Show
@@ -482,6 +520,10 @@ report back (for example: the count, the keys in order, and key, type, status, a
 summary for each issue that isn't Done). Use the site `concord-consortium.atlassian.net` as the
 `cloudId`.
 
+For a quick look at a few fields, `acli` prints a compact table and can be run directly:
+`acli jira workitem view GEOCODE-147 --fields status`, or `acli jira workitem search --jql
+'<JQL>' --fields key,status,assignee,summary`.
+
 Single edits (a Fix Version, a status change) can be made directly. Read the changed field back
 from the edit's own response or from the next search. Delegate edits to a subagent when there
 are more than a handful.
@@ -528,7 +570,9 @@ If the release notes file from Phase 2 is gone, rebuild the notes from the versi
 | Posting bare `GEOCODE-NNN` keys to Slack | Link every key. |
 | Asking the user to approve all the release notes items at once | One item at a time, then the assembled notes as a whole. |
 | Putting an item's details in text before the question, or in an option preview | Neither is shown. Put them in the question text and option descriptions. |
-| A release note that doesn't say which unit it's about | Start it with the unit, e.g. "LavaCoder: …", unless it applies to all three. |
+| A release note that doesn't say which unit it's about | Group the notes by unit under italic sub-headings. |
+| Releasing a new patch version for a fix found before anything was published | Re-tag `v{version}` on the fix's merge commit. |
+| Re-tagging after the GitHub release is published or production has served the version | Release the next patch version. |
 | Running a Jira search directly | Give it to a subagent that reports only what's needed. |
 | Smoke-testing with `?unit=…` and finding no program to run | Load the page with no parameters and pick the unit and starter program in Model options. |
 | Waiting for `master`'s CI run before tagging | Not needed; the tag gets its own run. |
