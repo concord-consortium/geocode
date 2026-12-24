@@ -144,7 +144,7 @@ Slack self-DM.
 
    **Section question:**
    ```
-   Item 3/35: GEOCODE-181 (Bug, Done, PR #473). {One or two sentences: what a user
+   Item 3/35: GEOCODE-NNN (Bug, Done, PR #NNN). {One or two sentences: what a user
    would see, and anything that bears on the section.} Which release notes section?
    ```
    Options are Features / Bug Fixes / Under the Hood / Exclude, the recommended one first, each
@@ -176,7 +176,7 @@ Slack self-DM.
    release even though it isn't in the notes, No when more work will follow or it shipped earlier.
    An excluded item that is already on the version stays on it.
 
-   After each item, confirm it in one line: `✓ GEOCODE-181 → Bug Fixes: "…"`.
+   After each item, confirm it in one line: `✓ GEOCODE-NNN → Bug Fixes: "…"`.
 
 5. **PRs with no Jira key:** one question each, with the PR title and what it changes. Recommend
    Exclude for docs, CI and maintenance, and offer Under the Hood. Up to four of these can share
@@ -186,18 +186,18 @@ Slack self-DM.
    ```markdown
    ### ✨ Features & Improvements:
    _LavaCoder_
-   - **GEOCODE-153:** Title here
+   - **GEOCODE-NNN:** Title here
 
    ### 🐞 Bug Fixes:
    _LavaCoder_
-   - **GEOCODE-181:** Title here
+   - **GEOCODE-NNN:** Title here
 
    _All units_
-   - **GEOCODE-139:** Title here
+   - **GEOCODE-NNN:** Title here
 
    ### 🛠️ Under the Hood:
    _All units_
-   - **GEOCODE-177:** Title here
+   - **GEOCODE-NNN:** Title here
    ```
    Within each section, group the items under an italic sub-heading for their unit, with the
    single units first and "All units" last. Keep the sub-heading even when a section has one
@@ -420,11 +420,11 @@ Do these only after Phase 5 has verified that production serves `v{version}`.
 
    ### ✨ Features & Improvements:
    _LavaCoder_
-   - **[GEOCODE-153](https://concord-consortium.atlassian.net/browse/GEOCODE-153):** Title here
+   - **[GEOCODE-NNN](https://concord-consortium.atlassian.net/browse/GEOCODE-NNN):** Title here
 
    ### 🐞 Bug Fixes:
    _LavaCoder_
-   - **[GEOCODE-181](https://concord-consortium.atlassian.net/browse/GEOCODE-181):** Title here
+   - **[GEOCODE-NNN](https://concord-consortium.atlassian.net/browse/GEOCODE-NNN):** Title here
 
    Release notes: {GitHub release URL}
 
@@ -521,7 +521,7 @@ summary for each issue that isn't Done). Use the site `concord-consortium.atlass
 `cloudId`.
 
 For a quick look at a few fields, `acli` prints a compact table and can be run directly:
-`acli jira workitem view GEOCODE-147 --fields status`, or `acli jira workitem search --jql
+`acli jira workitem view GEOCODE-NNN --fields status`, or `acli jira workitem search --jql
 '<JQL>' --fields key,status,assignee,summary`.
 
 Single edits (a Fix Version, a status change) can be made directly. Read the changed field back
