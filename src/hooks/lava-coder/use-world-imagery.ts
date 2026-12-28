@@ -36,6 +36,8 @@ const kOceanColor = Color.fromBytes(15, 38, 53);
 const kCartoApiKey = process.env.CARTO_API_KEY;
 const kCartoLabelsUrl = "https://basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png" +
   (kCartoApiKey ? `?key=${encodeURIComponent(kCartoApiKey)}` : "");
+// TODO: If this is kept at 9, remove it, since 9 is the default.
+const kCartoLabelsMinimumLevel = 9;
 const kCartoLabelsMaximumLevel = 19;
 // Labels are only requested around the Big Island.
 const kCartoLabelsRectangle = Rectangle.fromDegrees(
@@ -92,6 +94,7 @@ function createImageryProvider(key: ImageryKey): ImageryProvider {
       return new UrlTemplateImageryProvider({
         url: kCartoLabelsUrl,
         rectangle: kCartoLabelsRectangle,
+        minimumLevel: kCartoLabelsMinimumLevel,
         maximumLevel: kCartoLabelsMaximumLevel,
         credit: kCartoCredit
       });
