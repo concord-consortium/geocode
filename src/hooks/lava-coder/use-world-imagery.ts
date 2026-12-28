@@ -7,7 +7,7 @@ import {
   SingleTileImageryProvider,
   UrlTemplateImageryProvider
 } from "@cesium/engine";
-import { maxLong, minLat } from "../../simulations/lava-coder/lava-constants";
+import { maxLat, maxLong, minLat } from "../../simulations/lava-coder/lava-constants";
 import { LavaMapType } from "../../stores/ui-store";
 
 // Self-hosted XYZ WebP pyramid built by scripts/imagery from Maxar Vivid 2020 (0.5 m) imagery provided
@@ -37,6 +37,10 @@ const kCartoApiKey = process.env.CARTO_API_KEY;
 const kCartoLabelsUrl = "https://basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png" +
   (kCartoApiKey ? `?key=${encodeURIComponent(kCartoApiKey)}` : "");
 const kCartoLabelsMaximumLevel = 19;
+// Labels are only requested around the Big Island.
+const kCartoLabelsRectangle = Rectangle.fromDegrees(
+  -156.10, minLat - kVividMargin, maxLong + kVividMargin, maxLat + kVividMargin
+);
 const kCartoCredit = "Labels © CARTO, © OpenStreetMap contributors";
 // The tiles' text is mid-grey on a dark-grey halo. Brightness lifts the text to white and contrast pushes
 // the halo darker, so the two stay distinct over both bright vegetation and black lava.
@@ -87,6 +91,7 @@ function createImageryProvider(key: ImageryKey): ImageryProvider {
     case "cartoLabels":
       return new UrlTemplateImageryProvider({
         url: kCartoLabelsUrl,
+        rectangle: kCartoLabelsRectangle,
         maximumLevel: kCartoLabelsMaximumLevel,
         credit: kCartoCredit
       });
