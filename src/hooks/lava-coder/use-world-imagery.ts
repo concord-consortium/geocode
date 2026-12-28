@@ -1,15 +1,12 @@
 import { Color, Rectangle } from "@cesium/core";
 import {
   CesiumWidget,
-  createWorldImageryAsync,
   ImageryLayer,
   ImageryProvider,
-  IonWorldImageryStyle,
   OpenStreetMapImageryProvider,
   SingleTileImageryProvider,
   UrlTemplateImageryProvider
 } from "@cesium/engine";
-import { useCallback } from "react";
 import { maxLong, minLat } from "../../simulations/lava-coder/lava-constants";
 import { LavaMapType } from "../../stores/ui-store";
 
@@ -34,7 +31,18 @@ const kVividCredit = "Includes copyrighted material of Maxar, Inc., All Rights R
 // The Vivid tiles have no water (it is masked out), so this flat color is the sea everywhere.
 const kOceanColor = Color.fromBytes(15, 38, 53);
 
-// The viewer's layer stack is [ocean, map, ...overlays].
+// Transparent place-name tiles from CARTO, drawn over the Vivid imagery for the labeled map type.
+// Without a key CARTO still serves the tiles, but stamps "API KEY REQUIRED" across each one.
+const kCartoApiKey = process.env.CARTO_API_KEY;
+const kCartoLabelsUrl = "https://basemaps.cartocdn.com/dark_only_labels/{z}/{x}/{y}.png" +
+  (kCartoApiKey ? `?key=${encodeURIComponent(kCartoApiKey)}` : "");
+const kCartoLabelsMaximumLevel = 19;
+const kCartoCredit = "Labels © CARTO, © OpenStreetMap contributors";
+// The tiles' text is mid-grey on a dark-grey halo. Brightness lifts the text to white and contrast pushes
+// the halo darker, so the two stay distinct over both bright vegetation and black lava.
+const kCartoLabelsLayerOptions: ImageryLayer.ConstructorOptions = { brightness: 1.75, contrast: 1.4, saturation: 0 };
+
+// The viewer's layer stack is [ocean, ...map, ...overlays].
 const kMapLayerIndex = 1;
 
 export function createOceanLayer() {
@@ -48,51 +56,67 @@ export function createOceanLayer() {
   return new ImageryLayer(new SingleTileImageryProvider({ url: canvas.toDataURL(), tileWidth: 1, tileHeight: 1 }));
 }
 
-const imageryProviders: Partial<Record<LavaMapType, Promise<ImageryProvider>>> = {};
+// The pieces that map types are built from. A piece is created once and shared by every map type using it.
+type ImageryKey = "vivid" | "street" | "cartoLabels";
 
-function getImageryProvider(type: LavaMapType): Promise<ImageryProvider> {
-  if (!imageryProviders[type]) {
-    if (type === "terrain") {
-      imageryProviders[type] = Promise.resolve(new UrlTemplateImageryProvider({
+// Each map type's layers, bottom to top.
+const kMapLayers: Record<LavaMapType, ImageryKey[]> = {
+  terrain: ["vivid"],
+  terrainWithLabels: ["vivid", "cartoLabels"],
+  street: ["street"]
+};
+
+const kLayerOptions: Partial<Record<ImageryKey, ImageryLayer.ConstructorOptions>> = {
+  cartoLabels: kCartoLabelsLayerOptions
+};
+
+const imageryProviders: Partial<Record<ImageryKey, ImageryProvider>> = {};
+
+function createImageryProvider(key: ImageryKey): ImageryProvider {
+  switch (key) {
+    case "vivid":
+      return new UrlTemplateImageryProvider({
         url: kVividTileUrl,
         // Only request tiles where there is imagery; elsewhere the ocean layer shows through.
         rectangle: kVividRectangle,
         maximumLevel: kVividMaximumLevel,
         credit: kVividCredit
-      }));
-    }
-    else if (type === "street") {
-      imageryProviders[type] = Promise.resolve(new OpenStreetMapImageryProvider({}));
-    }
-    else {
-      // "terrainWithLabels": Bing aerial imagery with labels, via Cesium Ion
-      imageryProviders[type] = createWorldImageryAsync({ style: IonWorldImageryStyle.AERIAL_WITH_LABELS });
-    }
+      });
+    case "street":
+      return new OpenStreetMapImageryProvider({});
+    case "cartoLabels":
+      return new UrlTemplateImageryProvider({
+        url: kCartoLabelsUrl,
+        maximumLevel: kCartoLabelsMaximumLevel,
+        credit: kCartoCredit
+      });
   }
-  return imageryProviders[type];
 }
 
-export function useWorldImagery() {
+function getImageryProvider(key: ImageryKey): ImageryProvider {
+  return imageryProviders[key] ??= createImageryProvider(key);
+}
 
-  const createBaseLayer = useCallback(async (mapType: LavaMapType) => {
-    const imageryProvider = await getImageryProvider(mapType);
-    return new ImageryLayer(imageryProvider);
-  }, []);
+// Every map layer made here, so that replacing the map removes those and leaves the ocean and overlays.
+const mapLayers = new WeakSet<ImageryLayer>();
 
-  const replaceBaseLayer = useCallback(async (viewer: CesiumWidget | null, mapType: LavaMapType) => {
-    if (!viewer) return;
+// Returns the layers for a map type, bottom to top.
+export function createBaseLayers(mapType: LavaMapType) {
+  return kMapLayers[mapType].map(key => {
+    const layer = new ImageryLayer(getImageryProvider(key), kLayerOptions[key]);
+    mapLayers.add(layer);
+    return layer;
+  });
+}
 
-    const newBaseLayer = await createBaseLayer(mapType);
-    if (newBaseLayer) {
-      // Remove the old base layer
-      const oldBaseLayer = viewer.imageryLayers.get(kMapLayerIndex);
-      if (oldBaseLayer) {
-        viewer.imageryLayers.remove(oldBaseLayer);
-      }
-      // Add the new base layer just above the ocean layer
-      viewer.imageryLayers.add(newBaseLayer, kMapLayerIndex);
-    }
-  }, [createBaseLayer]);
+export function replaceBaseLayers(viewer: CesiumWidget | null, mapType: LavaMapType) {
+  if (!viewer) return;
 
-  return { createBaseLayer, replaceBaseLayer };
+  const { imageryLayers } = viewer;
+  for (let i = imageryLayers.length - 1; i >= 0; i--) {
+    const layer = imageryLayers.get(i);
+    if (mapLayers.has(layer)) imageryLayers.remove(layer);
+  }
+  // Add the new map layers just above the ocean layer
+  createBaseLayers(mapType).forEach((layer, index) => imageryLayers.add(layer, kMapLayerIndex + index));
 }

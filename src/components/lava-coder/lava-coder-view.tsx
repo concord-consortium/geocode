@@ -15,7 +15,7 @@ import { useTerrainProvider } from "../../hooks/lava-coder/use-terrain-provider"
 import { useVentMarkers } from "../../hooks/lava-coder/use-vent-markers";
 import { useVerticalExaggeration } from "../../hooks/lava-coder/use-vertical-exaggeration";
 import { useVog } from "../../hooks/lava-coder/use-vog";
-import { useWorldImagery } from "../../hooks/lava-coder/use-world-imagery";
+import { replaceBaseLayers } from "../../hooks/lava-coder/use-world-imagery";
 import { kFeetPerMeter } from "../../simulations/lava-coder/lava-constants";
 import { lavaSimulation } from "../../stores/lava-simulation-store";
 import { LavaMapType, LavaMapTypes, uiStore } from "../../stores/ui-store";
@@ -66,8 +66,6 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     cameraMode, isAnimating, animateToCameraPitch, listenToCameraChange, setCameraMode, setDefaultCameraView, zoomIn,
     zoomOut
   } = useCameraControls({ viewer, initialCameraView, verticalExaggeration });
-
-  const { replaceBaseLayer } = useWorldImagery();
 
   const { getSelectableEruptionAt, selectVentMarkerAt } = useVentMarkers({ viewer });
   // while true, the pointer cursor replaces the default cursor
@@ -179,7 +177,7 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     const currMapIndex = availableMapTypes.indexOf(mapType);
     const nextMapType = availableMapTypes[(currMapIndex + 1) % availableMapTypes.length];
     uiStore.setMapType(nextMapType);
-    replaceBaseLayer(viewer, nextMapType);
+    replaceBaseLayers(viewer, nextMapType);
   }
 
   function toggleLatLongMode() {
