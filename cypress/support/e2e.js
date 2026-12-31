@@ -1,4 +1,5 @@
 import './commands';
+import '@cypress/code-coverage/support';
 // eslint-disable-next-line no-undef
 chai.use(require('chai-string'));
 

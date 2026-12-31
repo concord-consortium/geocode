@@ -1,4 +1,6 @@
 coverage
+coverage-cypress
+.nyc_output
 dist
 node_modules
 npm-error.log

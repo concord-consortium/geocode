@@ -266,6 +266,20 @@ Inside of your `package.json` file:
 2. `cypress run --headed --no-exit` will open cypress test runner when tests begin to run, and it will remain open when tests are finished running.
 3. `cypress run --spec 'cypress/e2e/smoke/workspace-ui.cy.js'` will run a single spec file rather than running all of the test files for a project.
 
+##### Code coverage
+
+The CI run measures coverage for the Jest tests and the Cypress tests, and uploads both to
+[Codecov](https://app.codecov.io/gh/concord-consortium/geocode) under the `jest` and `cypress` flags.
+
+- **Jest:** `npm run test:coverage` writes its report to `coverage`.
+- **Cypress:** set `CODE_COVERAGE=true` for both the dev server and Cypress. With it, webpack instruments
+  the app's code, and Cypress collects coverage and writes its report to `coverage-cypress`. The
+  instrumented build is larger and slower, so leave the variable unset otherwise.
+  ```
+  CODE_COVERAGE=true npm start
+  CODE_COVERAGE=true npm run test:cypress
+  ```
+
 ## URL Parameters
 - hide-model-options: when included, the model options authoring dialog in the upper-right is hidden.
 - rollbar: turns error reporting on for a page that doesn't report by default (see [Error reporting](#error-reporting)); `rollbar=false` turns it off.
