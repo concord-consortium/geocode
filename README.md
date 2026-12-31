@@ -192,6 +192,8 @@ The GeoCoder model has many authoring options that affect how the model runs and
 
 Production releases to S3 are based on the contents of the `/dist` folder and are built automatically by GitHub Actions for each branch pushed to GitHub and each merge into production.
 
+The deploy and release workflows sign in to AWS with OIDC, assuming the `geocode` IAM role, so the repository stores no AWS credentials. See [deploy-setup.md in starter-projects](https://github.com/concord-consortium/starter-projects/blob/main/doc/deploy-setup.md) for how the AWS side is set up. GeoCode differs from that doc in one way: the repository is named `geocode` but its S3 folder is `geocode-app`. The shared deploy policy lets a role write to the folder named by its `RepoName` tag, which the setup script sets to the repository name. So the role also has an inline policy, `geocode-app-deploy`, that lets it read, write and delete objects under `models-resources/geocode-app/`. The setup script doesn't create that policy, and re-running the script leaves it in place.
+
 Merges into production are deployed to http://geocode-app.concord.org.
 
 Other branches are deployed to http://geocode-app.concord.org/branch/<name>.

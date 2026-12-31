@@ -69,6 +69,12 @@ jobs:
     needs:
       - jest
     runs-on: ubuntu-latest
+    permissions:
+      # lets the job request the OIDC token that it exchanges for short-lived AWS credentials
+      id-token: write
+      contents: read
+      # the deploy action records a GitHub deployment for each build
+      deployments: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -85,6 +91,10 @@ jobs:
           cat <<EOF > .env
           CESIUM_ION_ACCESS_TOKEN="${{ secrets.CESIUM_ION_ACCESS_TOKEN }}"
           EOF
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::612297603577:role/geocode
+          aws-region: us-east-1
       - uses: concord-consortium/s3-deploy-action@v1
         env:
           # The production webpack build can exceed Node's default ~2 GB heap.
@@ -92,8 +102,6 @@ jobs:
         with:
           bucket: models-resources
           prefix: geocode-app
-          awsAccessKeyId: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          awsSecretAccessKey: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           deployRunUrl: https://models-resources.concord.org/geocode-app/__deployPath__/
           # Parameters to GHActions have to be strings, so a regular yaml array cannot
