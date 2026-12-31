@@ -97,6 +97,15 @@ module.exports = (env, argv) => {
           test: /\.tsx?$/,
           loader: 'ts-loader'
         },
+        // Instruments GeoCode's own code so that Cypress can measure coverage. It makes the code
+        // larger and slower, so it is added only when CODE_COVERAGE is set.
+        ...(process.env.CODE_COVERAGE ? [{
+          test: /\.[tj]sx?$/,
+          loader: '@jsdevtools/coverage-istanbul-loader',
+          options: { esModules: true },
+          enforce: 'post',
+          include: path.resolve(__dirname, 'src')
+        }] : []),
         {
           test: /\.(css|scss)$/,
           use: [
