@@ -88,7 +88,12 @@ This function will be improved, modified with the help of our volcanologist part
 The LavaCoder simulation is based on the [MOLASSES](https://github.com/geoscience-community-codes/MOLASSES) (*MO*dular *LA*va *S*imulation *S*oftware for *E*arth *S*cience) model developed by our volcanologist partners. Visualization for the LavaCoder simulation uses [CesiumJS](https://cesium.com/). Using CesiumJS requires use of a Cesium Ion API token. This token can be retrieved from the CC 1Password account or by asking another developer. It should be placed in a `.env` file at the root directory of the project with contents:
 ```
 CESIUM_ION_ACCESS_TOKEN="replace-with-real-access-token"
+CARTO_API_KEY="replace-with-real-api-key"
 ```
+
+The CARTO key is for the place-name labels of the **Terrain with Labels** map type, which are
+[CARTO basemap](https://carto.com/basemaps/) label tiles drawn over the Terrain imagery. It is in the same
+1Password account. Without it the labels still load, but CARTO stamps "API KEY REQUIRED" across them.
 
 The LavaCoder simulation makes use of a `Volcano_Lava_Flow_Hazard_Zones.kml` file for illustrating the hazard zones for the island. The repository also contains a `Volcano_Lava_Flow_Hazard_Zones_Original.kml` file, which is the original downloaded from the USGS which contains data for all regions of the island. The one used by the simulation has been pruned down to just include hazard zones 1 and 2 and to indicate the colors to be used when overlaying them on the map.
 

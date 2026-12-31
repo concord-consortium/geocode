@@ -49,6 +49,8 @@ jobs:
         env:
           # pass the Cesium Ion API token as an environment variable
           CESIUM_ION_ACCESS_TOKEN: ${{ secrets.CESIUM_ION_ACCESS_TOKEN }}
+          # pass the CARTO basemaps key (LavaCoder's place-name labels) as an environment variable
+          CARTO_API_KEY: ${{ secrets.CARTO_API_KEY }}
           # pass the Dashboard record key as an environment variable
           CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
           # pass GitHub token to allow accurately detecting a build vs a re-run build
@@ -90,6 +92,7 @@ jobs:
         run: |
           cat <<EOF > .env
           CESIUM_ION_ACCESS_TOKEN="${{ secrets.CESIUM_ION_ACCESS_TOKEN }}"
+          CARTO_API_KEY="${{ secrets.CARTO_API_KEY }}"
           EOF
       - uses: aws-actions/configure-aws-credentials@v6
         with:
