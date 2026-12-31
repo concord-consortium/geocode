@@ -55,6 +55,12 @@ export default defineConfig({
 
       addMatchImageSnapshotPlugin(on, config);
 
+      // A headless run starts from empty coverage. Otherwise the coverage task, which loads what it finds
+      // when it is registered, would add this run's coverage to whatever an earlier run saved.
+      if (config.expose?.coverage && config.isTextTerminal) {
+        fs.removeSync(path.resolve(".nyc_output"));
+      }
+
       // Registers the tasks that save coverage, and records in config.expose that it has done so.
       codeCoverageTask(on, config);
 
