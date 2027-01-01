@@ -171,9 +171,10 @@ Slack self-DM.
    update or faster startup. Say so when the unit is a judgment call.
 
    **Fix Version** is asked only for an item that isn't already on the version. Including such
-   an item adds it. If the user excludes it, ask in place of the Title question: "Should
-   GEOCODE-NNN's Fix Version be set to {version}?" Recommend Yes when the work is complete in this
-   release even though it isn't in the notes, No when more work will follow or it shipped earlier.
+   an item adds it. If the user excludes it, ask in a follow-up call, since the Section answer
+   isn't known until the first call returns: "Should GEOCODE-NNN's Fix Version be set to
+   {version}?" Recommend Yes when the work is complete in this release even though it isn't in
+   the notes, No when more work will follow or it shipped earlier.
    An excluded item that is already on the version stays on it.
 
    After each item, confirm it in one line: `✓ GEOCODE-NNN → Bug Fixes: "…"`.
@@ -280,10 +281,11 @@ Slack self-DM.
    separate run that builds the tag from scratch and deploys to a different folder, and no
    automation adds a commit after the merge.
 
-3. **Create the tag locally and check it:**
+3. **Create the tag locally and check it.** `<commit>` is the commit confirmed in step 2. Name it
+   even when it is `HEAD`, so the tag can't land on anything else:
    ```bash
-   git tag -a v{version} -m "Version v{version}"
-   git log -1 --format='%h %s' v{version}
+   git tag -a v{version} -m "Version v{version}" <commit>
+   git log -1 --format='%h %s' v{version}    # must be <commit>
    ```
 
 4. **Push the tag** (gated; show the tag, its commit and the command):
@@ -383,14 +385,21 @@ Slack self-DM.
         git push origin v{version}
         ```
      3. Carry on from Phase 4, step 5: watch the tag's CI run, confirm the build is served, and
-        repeat the smoke check, including what the fix changed. The app bundle's file name
+        repeat the smoke check, including what the fix changed. The earlier run and its build
+        are still there under the same tag and URL, so watch the run whose `headSha` is the new
+        tag's commit (`git rev-list -n1 v{version}`), and don't take a 200 as proof of the new
+        build before that run's `S3 Deploy` job has succeeded. The app bundle's file name
         changes when the new build is live.
 
      Anyone who fetched the old tag keeps it until they run `git fetch --tags --force`.
    - **Release the next patch version.** Required once a GitHub release for `v{version}` exists
-     or production has served it. Start again from Phase 1, fold this version's notes into the
-     new one, move its Jira issues to the new version, leave the `v{version}` tag in place, and
-     never publish a GitHub release for it.
+     or production has served it. Start again from Phase 1 and leave the `v{version}` tag in
+     place. What happens to this version's notes and issues depends on whether it was published:
+     - **Never published** (no GitHub release, and production never served it): fold its notes
+       into the new version, move its Jira issues to the new version, and never publish a
+       GitHub release for it.
+     - **Published:** keep its GitHub release, notes and Jira issues as they are. The new
+       version's notes cover only the fix.
 
 3. **Update production** (gated): [dispatch, watch and verify](#dispatch-watch-verify)
    `release.yml` with `version=v{version}`.
@@ -552,9 +561,13 @@ node -p "require('./package.json').version"                # on master: is the v
 git ls-remote --tags origin 'v{version}^{}'                # is the tag pushed?
 curl -s -o /dev/null -w '%{http_code}\n' \
   https://models-resources.concord.org/geocode-app/version/v{version}/index.html   # is it built?
-curl -s https://geocode-app.concord.org/ | grep -oE 'version/[^/"]+/' | sort -u    # production?
 gh release view v{version} --json url,isDraft              # is the GitHub release published?
 ```
+
+To see whether production has been updated, run the loop under "Verify what is served" in
+[Dispatch, Watch, Verify](#dispatch-watch-verify). The Release workflow copies the main page and
+the report item in separate steps, so Phase 5 is done only when all three URLs show
+`version/v{version}/`.
 
 If the release notes file from Phase 2 is gone, rebuild the notes from the version PR's body.
 

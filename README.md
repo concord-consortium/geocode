@@ -214,8 +214,9 @@ step by step, with the checks to run after each one. In outline:
 2. Write the release notes from the PRs merged since the last release.
 3. On an `update-to-[major.minor.patch]` branch, run `npm version --no-git-tag-version [major.minor.patch]`
    to update `package.json` and `package-lock.json`. Open a PR with that change and merge it.
-4. Tag the merge commit and push the tag: `git tag -a v[major.minor.patch] -m "Version v[major.minor.patch]"`,
-   then `git push origin v[major.minor.patch]`. GitHub Actions builds the tag and deploys it to its
+4. Check out `master` and pull, so that the checkout is at the PR's merge commit. Then tag it and push
+   the tag: `git tag -a v[major.minor.patch] -m "Version v[major.minor.patch]"`, then
+   `git push origin v[major.minor.patch]`. GitHub Actions builds the tag and deploys it to its
    `version/` folder.
 5. Check the tagged build at its `version/` URL.
 6. Run the Release workflow with the tag (`v[major.minor.patch]`) as its `version` input, from the Actions
