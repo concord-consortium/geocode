@@ -375,6 +375,14 @@ Slack self-DM.
      serves the previous version and there is no GitHub release for `v{version}`. `package.json`
      already has the version, so there is no new version PR, and the rebuilt build replaces the
      old one at the same `version/v{version}/` URL that testers already have.
+
+     Re-tag only when the fix leaves the build's unhashed files alone. Everything in a version
+     folder except the index pages is cached for a year. The app's bundles get new names when
+     they change, but the files webpack copies as they are keep theirs: `src/public`, Blockly's
+     media, and Cesium's workers and assets. A tester who loaded the first build would go on
+     using the old copies. So if the fix changes anything in `src/public`, or the Blockly or
+     Cesium version (`git diff --stat v{version}..HEAD -- src/public package-lock.json`),
+     release the next patch version.
      1. Update `master` and check that `v{version}..HEAD` holds only the fix.
      2. Delete the tag locally and on the remote, then create and push it again on the new
         `HEAD` (both pushes gated; show the commands and both commits):
@@ -393,8 +401,9 @@ Slack self-DM.
 
      Anyone who fetched the old tag keeps it until they run `git fetch --tags --force`.
    - **Release the next patch version.** Required once a GitHub release for `v{version}` exists
-     or production has served it. Start again from Phase 1 and leave the `v{version}` tag in
-     place. What happens to this version's notes and issues depends on whether it was published:
+     or production has served it, or when the fix changes an unhashed file. Start again from
+     Phase 1 and leave the `v{version}` tag in place. What happens to this version's notes and
+     issues depends on whether it was published:
      - **Never published** (no GitHub release, and production never served it): fold its notes
        into the new version, move its Jira issues to the new version, and never publish a
        GitHub release for it.
@@ -584,8 +593,9 @@ If the release notes file from Phase 2 is gone, rebuild the notes from the versi
 | Asking the user to approve all the release notes items at once | One item at a time, then the assembled notes as a whole. |
 | Putting an item's details in text before the question, or in an option preview | Neither is shown. Put them in the question text and option descriptions. |
 | A release note that doesn't say which unit it's about | Group the notes by unit under italic sub-headings. |
-| Releasing a new patch version for a fix found before anything was published | Re-tag `v{version}` on the fix's merge commit. |
+| Releasing a new patch version for a fix found before anything was published | Re-tag `v{version}` on the fix's merge commit, unless the fix changes an unhashed file. |
 | Re-tagging after the GitHub release is published or production has served the version | Release the next patch version. |
+| Re-tagging for a fix that changes `src/public` or the Blockly or Cesium version | Release the next patch version. Those files are cached for a year under the same names. |
 | Running a Jira search directly | Give it to a subagent that reports only what's needed. |
 | Smoke-testing with `?unit=…` and finding no program to run | Load the page with no parameters and pick the unit and starter program in Model options. |
 | Waiting for `master`'s CI run before tagging | Not needed; the tag gets its own run. |
