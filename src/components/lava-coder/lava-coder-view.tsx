@@ -187,13 +187,20 @@ export const LavaCoderView = observer(function LavaCoderView_({ width, height, m
     uiStore.clearLatLongPoint();
   }
 
-  const containerStyle: React.CSSProperties = { width, height, margin, cursor: isOverVentMarker ? "pointer" : cursor };
+  const containerStyle: React.CSSProperties = { width, height, margin };
+  // the stored cursor is only refreshed when the mouse moves over the globe, so it can outlast its mode
+  const modeCursor = isNormalMode ? undefined : cursor;
+  const simulationStyle = { cursor: isOverVentMarker ? "pointer" : modeCursor };
 
   const mapButtonLabel = `Map Type: ${mapLabels[mapType]}`;
 
   return (
     <div className="lava-coder-view" style={containerStyle}>
-      <div ref={elt => setLavaCoderElt(elt)} className={clsx("lava-coder-simulation", cameraMode)} />
+      <div
+        className={clsx("lava-coder-simulation", cameraMode)}
+        ref={elt => setLavaCoderElt(elt)}
+        style={simulationStyle}
+      />
       <ProgressBar />
       <div className="lava-overlay-controls-left">
         <div className="compass-heading-indicator">

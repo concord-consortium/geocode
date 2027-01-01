@@ -6,14 +6,19 @@ jobs:
   jest:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
       with:
         node-version-file: '.nvmrc'
     - name: Install modules
       run: npm ci
     - name: jest
-      run: npm run test
+      run: npm run test:coverage
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v7
+      with:
+        token: ${{ secrets.CODECOV_TOKEN }}
+        flags: jest
   cypress:
     runs-on: ubuntu-latest
     strategy:
@@ -27,9 +32,9 @@ jobs:
         containers: [1, 2, 3]
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
       - uses: cypress-io/github-action@v7
@@ -48,29 +53,31 @@ jobs:
           CYPRESS_RECORD_KEY: ${{ secrets.CYPRESS_RECORD_KEY }}
           # pass GitHub token to allow accurately detecting a build vs a re-run build
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # turn on code coverage when running npm start
-          # so far we've been using a webpack coverage-istanbul-loader for this
-          # but there has been work on using the code coverage support in the browser directly,
-          # which should be much faster
+          # Instruments the app that npm start builds (see webpack.config.js) and has Cypress collect
+          # coverage from it (see cypress.config.ts).
           CODE_COVERAGE: true
-          # Also turn on the code coverage tasks in cypress itself, these are disabled
-          # by default.
-          CYPRESS_coverage: true
           # The coverage-instrumented webpack build can exceed Node's default ~2 GB heap
           # and crash the dev server before any specs run.
           NODE_OPTIONS: --max-old-space-size=4096
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@v1
+        uses: codecov/codecov-action@v7
         with:
+          token: ${{ secrets.CODECOV_TOKEN }}
           flags: cypress
   s3-deploy:
     name: S3 Deploy
     needs:
       - jest
     runs-on: ubuntu-latest
+    permissions:
+      # lets the job request the OIDC token that it exchanges for short-lived AWS credentials
+      id-token: write
+      contents: read
+      # the deploy action records a GitHub deployment for each build
+      deployments: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version-file: '.nvmrc'
       - name: Install Dependencies
@@ -84,6 +91,10 @@ jobs:
           cat <<EOF > .env
           CESIUM_ION_ACCESS_TOKEN="${{ secrets.CESIUM_ION_ACCESS_TOKEN }}"
           EOF
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: arn:aws:iam::612297603577:role/geocode
+          aws-region: us-east-1
       - uses: concord-consortium/s3-deploy-action@v1
         env:
           # The production webpack build can exceed Node's default ~2 GB heap.
@@ -91,8 +102,6 @@ jobs:
         with:
           bucket: models-resources
           prefix: geocode-app
-          awsAccessKeyId: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          awsSecretAccessKey: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           githubToken: ${{ secrets.GITHUB_TOKEN }}
           deployRunUrl: https://models-resources.concord.org/geocode-app/__deployPath__/
           # Parameters to GHActions have to be strings, so a regular yaml array cannot

@@ -202,6 +202,8 @@ The report-item-interactive is deployed next to the main app, at `report-item/in
 
 You can follow the builds at https://github.com/concord-consortium/geocode/actions.
 
+The deploy and release workflows sign in to AWS with OIDC, assuming the `geocode` IAM role, so the repository stores no AWS credentials. See [deploy-setup.md in starter-projects](https://github.com/concord-consortium/starter-projects/blob/main/doc/deploy-setup.md) for how the AWS side is set up. GeoCode differs from that doc in one way: the repository is named `geocode` but its S3 folder is `geocode-app`. The shared deploy policy lets a role write to the folder named by its `RepoName` tag, which the setup script sets to the repository name. So the role also has an inline policy, `geocode-app-deploy`, that lets it read, write and delete objects under `models-resources/geocode-app/`. The setup script doesn't create that policy, and re-running the script leaves it in place.
+
 ### Releasing
 
 The `geocode-release` skill in `.claude/skills/geocode-release` walks through a release
@@ -261,6 +263,20 @@ Inside of your `package.json` file:
 1. `cypress run --browser chrome` will run cypress in a chrome browser
 2. `cypress run --headed --no-exit` will open cypress test runner when tests begin to run, and it will remain open when tests are finished running.
 3. `cypress run --spec 'cypress/e2e/smoke/workspace-ui.cy.js'` will run a single spec file rather than running all of the test files for a project.
+
+##### Code coverage
+
+The CI run measures coverage for the Jest tests and the Cypress tests, and uploads both to
+[Codecov](https://app.codecov.io/gh/concord-consortium/geocode) under the `jest` and `cypress` flags.
+
+- **Jest:** `npm run test:coverage` writes its report to `coverage`.
+- **Cypress:** set `CODE_COVERAGE=true` for both the dev server and Cypress. With it, webpack instruments
+  the app's code, and Cypress collects coverage and writes its report to `coverage-cypress`. The
+  instrumented build is larger and slower, so leave the variable unset otherwise.
+  ```
+  CODE_COVERAGE=true npm start
+  CODE_COVERAGE=true npm run test:cypress
+  ```
 
 ## URL Parameters
 - hide-model-options: when included, the model options authoring dialog in the upper-right is hidden.
