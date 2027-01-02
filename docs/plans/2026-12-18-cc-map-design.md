@@ -314,14 +314,17 @@ that remain.
   they fire.
 - `pointerdown`, `pointermove` and `pointerup` come from DOM pointer events on the map container,
   because a Leaflet map listens only for mouse events. They cover mouse, pen and touch.
-- **A `pointerdown` means a press the map itself should handle.** It is reported where Leaflet
-  would deliver a mouse press to the map today: anywhere in the map container except on a marker,
-  a popup or a Leaflet control.
+- **A `pointerdown` means a press the map itself should handle.** It is reported anywhere in the
+  map container except on a popup, a Leaflet control or a draggable marker.
   - Presses on the tiles and on paths (polygons, polylines, circles) are reported. Leaflet makes
     paths interactive by default and lets their presses through to the map, which is why GeoCode's
     tools can start a line on top of the tephra contours or the deformation triangles.
-  - Presses on a marker, a popup or a Leaflet control are not reported. Otherwise grabbing a
-    tool's endpoint marker would also start a new line.
+  - Presses on a popup or a Leaflet control are not reported, and Leaflet keeps those from the map
+    too. Presses on a draggable marker are not reported either, though Leaflet delivers them to
+    the map. Otherwise grabbing a tool's endpoint marker would also start a new line.
+  - Presses on a marker that can't be dragged are reported, as Leaflet delivers them. The
+    prototype first left out every marker, and a tool then did nothing when a press began on the
+    volcano or on a label.
   - Presses on anything else in the container are reported. That includes the host component's
     children, which sit over the map.
   - An app exempts an element of its own by stopping the DOM `pointerdown` from propagating, so
@@ -593,6 +596,9 @@ interface PathStyle { stroke?: boolean; color?: string; weight?: number; opacity
   HTML, so the icon spec changes on every drag event. Leaflet's `setIcon` rebuilds the marker's
   drag handler, which ends a drag in progress. So when only a div icon's `html` or `className`
   changes, the shape layer patches the existing icon element in place and does not call `setIcon`.
+  It changes the HTML node by node where the structure is the same, and doesn't replace it. A
+  touch's later events go to the element first touched, so replacing that element ends a touch
+  drag.
   For `className` it adds and removes only the spec's own names, because Leaflet keeps its own
   classes on the same element. Any other icon change to a marker that is being dragged waits
   until the drag ends.
