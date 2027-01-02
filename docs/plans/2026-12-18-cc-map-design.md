@@ -9,6 +9,10 @@ This document covers two things that are built in sequence:
 
 CODAP's own migration is planned separately. It appears here only where it shapes cc-map.
 
+A prototype of cc-map and of all six migration steps has been built to this design. Where it showed
+the design to be wrong or incomplete, the design was changed to match, and the places that rest on
+what the prototype showed say so.
+
 ## Why
 
 - **React 18.** GeoCode uses react-leaflet 2, which works only with React 16 and 17. It is the last
@@ -104,7 +108,7 @@ CODAP's own migration is planned separately. It appears here only where it shape
 | How to get off react-leaflet | A shared MIT library, cc-map, used by both apps | **Upgrade react-leaflet**: needs React 18 first and takes on the Hippocratic License. **Keep or fork react-leaflet 2** (MIT): keeps the JSX-layer model that causes GeoCode's re-render problems, and does nothing for CODAP. **A GeoCode-only wrapper**: CODAP would write the same code again. **A like-for-like replacement** with react-leaflet's component API: the shortest path, but it keeps the JSX-layer model and gives the apps nothing they don't have today. **Another map engine**: far more work, no benefit asked for |
 | What cc-map's view state covers | Mirror only: center, zoom, bounds, size and the moving and zooming flags, live and settled | **Also take CODAP's `adjustMapView`** and its "has Leaflet finished?" tracking. Rejected for now because its timing heuristics exist to serve CODAP's undo coalescing. Revisit if GeoCode turns out to need the same tracking; it would move in as configuration |
 | How much of Leaflet's map API cc-map wraps | The operations most clients of such a library would use: view changes, limits, conversions, interactions, panes, base map, pointer events | **Wrap nothing**: every app keeps calling Leaflet for routine work, so coupling isn't reduced. **Wrap everything**: a large API with no second user for most of it |
-| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that imports the Leaflet library | **Keyed shape layers in cc-map**: GeoCode is the only app scheduled to use them, so the API would be designed around one app. Other Concord apps draw markers, polylines and polygons through react-leaflet and would be natural clients if they moved to cc-map, so GeoCode's layer code is written against cc-map's map object and can move later |
+| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that draws with the Leaflet library | **Keyed shape layers in cc-map**: GeoCode is the only app scheduled to use them, so the API would be designed around one app. Other Concord apps draw markers, polylines and polygons through react-leaflet and would be natural clients if they moved to cc-map, so GeoCode's layer code is written against cc-map's map object and can move later |
 | A reusable overlay layer for canvases and elements an app draws over the map | Later extension, and the first one to build | **In the first version**: GeoCode doesn't need it, and adopting it changes how an app renders, which is separate work. Several Concord apps have each built their own, so it is the most widely shared need after the core |
 | Base map definitions | cc-map ships Esri's oceans, topo and streets definitions (URL and attribution text) | **Each app keeps its own**: both apps use the same World Topo Map service, and the attribution text must match what the service reports |
 | GeoCode's layers | Plain functions that take the map and the stores and return a dispose function | **React components that render nothing**: needs React to test, and invites reading component state during render |
@@ -218,7 +222,7 @@ change reached Leaflet.
 | Method | Notes |
 |---|---|
 | `latLngToContainerPoint(latLng)`, `containerPointToLatLng(point)` | Relative to the map container |
-| `latLngToLayerPoint(latLng)`, `layerPointToLatLng(point)` | Relative to Leaflet's layer origin, which is what anything positioned inside a pane needs. GeoCode's velocity arrow scale uses `latLngToLayerPoint` today |
+| `latLngToLayerPoint(latLng)`, `layerPointToLatLng(point)` | Relative to Leaflet's layer origin, which is what anything positioned inside a pane needs |
 | `metersPerPixel(at?: CCLatLng)` | The ground distance one horizontal pixel covers at that point, at the current zoom. Defaults to the map's center. It varies with latitude as well as zoom |
 | `distance(a, b)` | Meters between two points, by Leaflet's calculation |
 
@@ -258,7 +262,8 @@ ensurePane(name: string, options?: {
 Returns the pane, creating it if needed. `after` and `before` place it in the DOM order relative to
 another pane, which CODAP needs because its CSS gives every pane the same z-index. `zIndex` sets the
 pane's z-index, which is how GeoCode orders its layers. Calling it again for an existing pane
-returns that pane and applies any options given.
+returns that pane and applies any options given. It throws when the pane that `after` or `before`
+names doesn't exist.
 
 **Base map and attribution**
 
@@ -289,8 +294,9 @@ setBaseMap(definition: CCBaseMap | null): void
   today. GeoCode's base map is the same World Topo Map service as `topo`.
 - `cc-map.css` shows the attribution as one truncated line that expands to the full text on hover
   or on keyboard or touch focus, and stretches Leaflet's bottom-right control area across the map
-  so the line can use its width. This is CODAP's current styling. It is a separate import so that
-  an app can leave it out.
+  so the line can use its width. This is CODAP's current styling, apart from the focus outline,
+  which comes from CODAP's own theme and stays there. It is a separate import so that an app can
+  leave it out.
 
 **Events**
 
@@ -309,24 +315,35 @@ that remain.
 - `pointerdown`, `pointermove` and `pointerup` come from DOM pointer events on the map container,
   because a Leaflet map listens only for mouse events. They cover mouse, pen and touch.
 - **A `pointerdown` means a press the map itself should handle.** It is reported where Leaflet
-  would deliver a mouse press to the map today:
+  would deliver a mouse press to the map today: anywhere in the map container except on a marker,
+  a popup or a Leaflet control.
   - Presses on the tiles and on paths (polygons, polylines, circles) are reported. Leaflet makes
     paths interactive by default and lets their presses through to the map, which is why GeoCode's
     tools can start a line on top of the tephra contours or the deformation triangles.
-  - Presses on a marker or on a Leaflet control are not reported. Otherwise grabbing a tool's
-    endpoint marker would also start a new line.
-  - Presses outside Leaflet's map pane are not reported. That covers the host component's
+  - Presses on a marker, a popup or a Leaflet control are not reported. Otherwise grabbing a
+    tool's endpoint marker would also start a new line.
+  - Presses on anything else in the container are reported. That includes the host component's
     children, which sit over the map.
-  - An app can exempt any other element by stopping the DOM `pointerdown` from propagating.
+  - An app exempts an element of its own by stopping the DOM `pointerdown` from propagating, so
+    cc-map listens for the press in the bubbling phase. An app whose overlays cover the map, as
+    CODAP's do, stops propagation on them if their presses shouldn't be reported.
+  - A narrower rule, reporting only the presses inside Leaflet's map pane, doesn't work. Leaflet's
+    stylesheet takes pointer events away from the tiles, and its panes have no size, so in a
+    browser a press on the tiles lands on the map container itself. A full-size wrapper in the
+    container takes the press the same way, and react-leaflet 2 renders one for each of its
+    panes. The prototype found this in a browser; its jsdom tests had passed.
 - **Following a press.** After a reported `pointerdown`, cc-map follows that pointer until it is
-  released, wherever it goes, by capturing the pointer or listening on the document. It stops
-  following on release and on `destroy`. If the browser cancels the pointer, as it can during a
-  touch, cc-map reports a `pointerup` with `cancelled` set, so a tool always gets an end event.
+  released, wherever it goes. It listens on the document in the capturing phase, so that the
+  press is followed outside the map and past anything that stops propagation, and it doesn't
+  capture the pointer. It stops following on release and on `destroy`. If the browser cancels the
+  pointer, as it can during a touch, cc-map reports a `pointerup` with `cancelled` set, so a tool
+  always gets an end event.
 - `pointermove` is reported only while a reported press is being followed. Hover moves are not
   reported.
 - **No click after a drag.** With map dragging suspended, the browser follows a drag with a
   `click`, and Leaflet doesn't filter it out as it does after a map drag. cc-map does not report a
-  `click` that ends a press which moved farther than Leaflet's own click tolerance.
+  `click` that ends a press which moved 3 pixels or more from where it started. That is the
+  default click tolerance of Leaflet's dragging, which Leaflet doesn't export.
 
 ### React: `CCMapHost`, `CCMapProvider`, `useCCMap`
 
@@ -349,8 +366,9 @@ that remain.
   does this only in development builds.
 - Leaflet adds its own classes to that `div`. A change to `className` adds and removes only the
   names that changed, and never replaces the whole attribute.
-- `options` are Leaflet map options and are read only when the map is created. Later changes go
-  through the `CCMap`. react-leaflet 2 differs: it also applies its center, zoom, max bounds and
+- `options` are Leaflet map options, with `center` and `maxBounds` in cc-map's plain types. They
+  are read only when the map is created. Later changes go through the `CCMap`. react-leaflet 2
+  differs: it also applies its center, zoom, max bounds and
   interaction props whenever they change.
 - `baseMap` is applied with `setBaseMap` when the map is created and whenever the prop's identity
   changes.
@@ -377,6 +395,9 @@ that remain.
   before using it, and skips resize observation where there is no ResizeObserver. The tests that
   cover those features install stubs. An app that mounts the host component in its own Jest tests
   needs nothing extra.
+- The pointer tests press on the map container, which is where a browser delivers a press on the
+  tiles. jsdom will deliver a press to the tile pane, which a browser never does, so a test that
+  presses there can pass against code that fails in a browser.
 - `CCMapView`: live and settled values through `setView`, `fitBounds`, simulated move and zoom
   events and resize; identity of `settled` and its members across unrelated changes.
 - `CCMap`: each method against the Leaflet map's resulting state; counted suspensions; pane
@@ -417,41 +438,55 @@ These are not in the first version. The first version must not make them harder.
 
 | Path | Contents |
 |---|---|
-| `src/map/geocode-map.ts` | `GeoCodeMap`, GeoCode's map class. This and `shape-layer.ts` are the only GeoCode files that import the Leaflet library |
+| `src/map/geocode-map.ts` | `GeoCodeMap`, GeoCode's map class. This and `shape-layer.ts` are the only GeoCode files that draw with the Leaflet library |
 | `src/map/shape-layer.ts` | The keyed shape layer that `GeoCodeMap` hands out |
+| `src/map/types.ts` | The shape and icon specs, the layer names, and `IGeoCodeMap`, the interface that layers and tools use for the map |
+| `src/map/icon-specs.ts` | The icons of GeoCode's markers, as icon specs |
+| `src/map/scenario.ts` | The current unit's scenario, and the view and limits it gives the map |
 | `src/map/layers/` | One file per layer: tephra contours, Tephra markers, GPS stations, deformation |
 | `src/map/tools/` | The tool manager and the four tools |
 | `src/map/start-map.ts` | Starts the layers and the tool manager for a map and returns one dispose function |
+| `src/map/fake-map.ts` | A map for Jest tests, which implements `IGeoCodeMap` without Leaflet |
+| `src/components/map/velocity-arrow-scale.tsx` | The legend for the velocity arrows |
 | `src/components/map/map-component.tsx` | Still the React component for the map area. It shrinks at each step |
 
 ### `GeoCodeMap`
 
 `GeoCodeMap` is constructed from a `CCMap` and adds what is specific to GeoCode.
 
-- **Pass-throughs** for what GeoCode's layers and tools use: `view`, `flyTo`,
-  `latLngToLayerPoint`, `latLngToContainerPoint`, `suspendInteractions`, `setCursor` and
-  `onPointerEvent`. Layers and tools take a `GeoCodeMap`, never a `CCMap` or a Leaflet map.
-- **`metersPerPixel()`** keeps GeoCode's own calculation: the ground distance along the bottom edge
-  of the map, divided by the map's width in pixels. It is built on cc-map's `distance` and
-  `containerPointToLatLng`. It does not use cc-map's `metersPerPixel`, which measures at the
-  center and would change the length of the GPS arrows and anything else drawn to scale.
+- **Pass-throughs** for what GeoCode's code uses: `view`, `flyTo`, `latLngToContainerPoint`,
+  `suspendInteractions`, `setCursor` and `onPointerEvent`.
+- **`IGeoCodeMap`** is the part of `GeoCodeMap` that layers and tools use: the settled view,
+  `layer` and the pass-throughs other than `flyTo`. They take an `IGeoCodeMap`, never a `CCMap`
+  or a Leaflet map, and the fake map used in tests implements the same interface.
+- **Meters per pixel** keeps GeoCode's own calculation: the ground distance along the bottom edge
+  of the map, divided by the map's width in pixels. It is a pure function of the settled view's
+  bounds and size, kept with the GPS stations layer, and needs no map. It does not use cc-map's
+  `metersPerPixel`, which measures at the center and would change the length of the GPS arrows
+  and anything else drawn to scale.
 - **Coordinate types.** GeoCode uses cc-map's plain types (`CCLatLng`, `CCLatLngBounds`, `CCPoint`,
   `CCSize`) wherever it used Leaflet's, and defines none of its own. Files outside `src/map/`, such
   as the cross-section, import them as types only, so they pull in no library code.
 - **`applyScenario({ center, zoom, limits })`** sets the view and limits for a unit's scenario,
   from step 6. It compares against the map's actual state, not against what it was last given,
-  because the map can exist before the unit is known.
+  because the map can exist before the unit is known. It does nothing when the map is already at
+  that view with those limits.
   - **Order.** Leaflet corrects the view itself whenever it is outside a limit, and for a zoom
     limit the correction is an animation that starts on a later frame, aimed at the center the
     map had when the limit was set. Setting new limits and then the view can therefore end with
     the map dragged back to the edge of its bounds. `applyScenario` avoids every correction:
     it lifts the old limits, sets the view without animation, and then applies the new limits,
     which the view already satisfies.
-  - **Unverified.** This comes from reading Leaflet's source and has not been run in a browser.
-    A Jest test with a fake map can't show the problem, so step 6 checks it by hand.
+  - **Confirmed.** The prototype showed this order working in a browser, in both directions
+    between the units and from a Seismic view zoomed in past Tephra's maximum. Jest tests with a
+    real Leaflet map and a Cypress spec cover it.
   - **Center.** In Tephra the center is the store's volcano position. It starts as the
     scenario's, and a program's volcano block can change it; the map follows, as it does today.
     In Seismic the center is the scenario's.
+  - **From the stores.** `scenarioMapState` in `scenario.ts` is the pure function from the stores
+    to `applyScenario`'s argument. It puts the scenario's corners in order, because some
+    scenarios give them the other way round. `MapComponent` takes the map's first view and
+    limits from the same function, so a map is created where its scenario starts.
 - **`layer(name)`** returns the shape layer of that name, creating its pane on first use. The names
   and their order are fixed in one table:
 
@@ -469,6 +504,8 @@ These are not in the first version. The first version must not make them harder.
   Each is a pane made with `ensurePane`, with z-indexes 310 to 380 in steps of ten, in the order
   above. That puts them above the base tiles and below Leaflet's tooltip and popup panes. Circle
   markers have no z-index offset in Leaflet, which is why the selected station has its own layer.
+  A layer's pane is named `geocode-` and then the layer's name, so Leaflet gives it the class
+  `leaflet-geocode-markers-pane` and so on. The Cypress tests find the layers by those classes.
 
   The order is the one the map shows when a unit first opens: the arrows draw over the stations,
   and the deformation labels, which are markers, draw over both. Today the Seismic shapes share
@@ -482,7 +519,7 @@ These are not in the first version. The first version must not make them harder.
   - In Seismic the tools not yet migrated draw in Leaflet's default overlay and marker panes, at
     400 and 600, which are already above every new pane.
 - **`addScaleControl()`** adds Leaflet's scale control at the top left. cc-map has no scale control.
-- **`destroy()`** clears its layers and controls.
+- **`destroy()`** clears its layers and removes the scale control. The panes stay.
 
 ### Shape layers
 
@@ -513,19 +550,23 @@ interface PathStyle { stroke?: boolean; color?: string; weight?: number; opacity
 ```
 
 - `circle` is a Leaflet circle marker: its radius is in pixels.
+- A marker's `popup` is shown as text, not as HTML, so a name that a student typed is never read
+  as markup.
 - `area` is GeoJSON multipolygon geometry, for the tephra contour bands.
 - `interactive` defaults to Leaflet's default, `true`. Paths therefore keep Leaflet's
   `leaflet-interactive` class, which GeoCode's Cypress tests use to find the tephra. It has no
   effect on whether cc-map reports a press over the shape.
-- **Order.** Shapes are drawn in the order of the array given to `set`, and a later `set` keeps
-  the DOM in that order. The Cypress tests depend on it: see
-  [Behavior to preserve](#behavior-to-preserve).
+- **Order.** Areas, polylines, polygons and circles are drawn in the order of the array given to
+  `set`, and a later `set` keeps the DOM in that order. The Cypress tests depend on it: see
+  [Behavior to preserve](#behavior-to-preserve). Markers stack by Leaflet's own rule, with the
+  southernmost on top, and `set` doesn't reorder their elements.
 - **Updating.** `set` compares each spec with the one it last drew for that id and updates only what
   changed. Geometry and style changes update the existing Leaflet layer in place; nothing is
   removed and re-added unless its `kind` changes.
 - **Dragging.** While the user is dragging a marker, `set` does not move that marker, even if the
   spec's position differs. The drag itself moves it; `onDrag` reports each position, and the store
-  update it causes would otherwise fight the drag.
+  update it causes would otherwise fight the drag. When the drag ends, the marker takes its
+  spec's position and `onDragEnd` is called.
 - **Icon changes during a drag.** The point and region markers show their coordinates in the icon's
   HTML, so the icon spec changes on every drag event. Leaflet's `setIcon` rebuilds the marker's
   drag handler, which ends a drag in progress. So when only a div icon's `html` or `className`
@@ -535,13 +576,17 @@ interface PathStyle { stroke?: boolean; color?: string; weight?: number; opacity
   until the drag ends.
   Today's point and region tools get around the same problem by following the pointer with a map
   mousemove listener; that goes away.
-- **Icons.** The shape layer builds Leaflet icons from `IconSpec` and caches them by content.
-  The functions in `src/components/icons.ts` change from building Leaflet icons to returning
-  `IconSpec` values, each in the step that moves the code using it, because a react-leaflet marker
-  still needs a Leaflet icon: the volcano, marker, city and sample icons in step 3, the
-  deformation label icon in step 4, and the tools' circle and lat/long icons in step 5. `divIcon`
-  serves both the city markers and the ruler, so it keeps a form that returns a Leaflet icon until
-  the second of steps 3 and 5 lands.
+- **Icons.** The shape layer builds a Leaflet icon from an `IconSpec` whenever it needs one, and
+  keeps no cache. Today's icon cache is keyed by label, so a town and a sample location with the
+  same name share one icon and one of them takes the other's style.
+  - The functions that return GeoCode's icon specs are in `src/map/icon-specs.ts`, which also
+    imports the stylesheet that their class names use.
+  - Each function in `src/components/icons.ts`, which builds Leaflet icons, is deleted in the
+    step that moves the last code using it, because a react-leaflet marker still needs a Leaflet
+    icon: the volcano, marker, city and sample icons in step 3, the deformation label icon in
+    step 4, and the tools' circle and lat/long icons in step 5. `divIcon` serves both the city
+    markers and the ruler, so it goes in the second of steps 3 and 5 to land.
+  - What remains in `icons.ts` is the icon for the risk diamonds, which are turned off.
 - **Data, not Leaflet options.** A click handler closes over whatever it needs, such as a station
   id. Nothing is passed through Leaflet layer options.
 
@@ -550,7 +595,7 @@ interface PathStyle { stroke?: boolean; color?: string; weight?: number; opacity
 Each layer is a function:
 
 ```ts
-function startTephraContoursLayer(map: GeoCodeMap, stores: IStore): () => void
+function startTephraContoursLayer(map: IGeoCodeMap, stores: IStore): () => void
 ```
 
 - It sets up one or more MobX reactions and returns a function that disposes them and clears what
@@ -560,7 +605,11 @@ function startTephraContoursLayer(map: GeoCodeMap, stores: IStore): () => void
 - Each reaction also runs once when the layer starts, with the stores as they are.
   `MapComponent` remounts whenever the user switches tabs, so a layer usually starts with an
   eruption, stations or a tool already in the stores. The same holds for the tool manager.
-- A layer starts once `view.isReady` is true.
+- A layer starts as soon as the map exists. `view.settled` is undefined until the map has a view,
+  and a layer draws nothing that depends on the view until then.
+- A layer reads the view only while it needs it, so that it doesn't recalculate when the map
+  moves. The GPS stations layer reads the settled view only while the velocity arrows are shown,
+  and the deformation layer reads the zoom only while the labels are.
 - The computation from inputs to specs is a separate pure function, exported for tests.
 - A layer that applies to one unit reads the unit from the stores and draws nothing for the other.
 
@@ -571,8 +620,8 @@ The split into a pure function and a function that returns its own dispose follo
 |---|---|---|
 | Tephra contours | Unit, has erupted, `view.settled.bounds`, volcano position, wind speed, wind direction, column height, mass | Seven `area` bands in `tephra` |
 | Tephra markers | Unit, the store's volcano position and cities, the scenario's extra markers, sample locations | `marker`s in `markers`; city and extra markers have a popup with the name |
-| GPS stations | Unit, visible stations, selected station, velocity arrow setting, `view.settled` | `circle`s in `gpsStations` and `gpsSelected`, arrow `polyline`s in `gpsArrows` |
-| Deformation | Unit, the two render flags (deformation map, deformation labels), deformation model outputs, color method, `view.settled.zoom` | `polygon`s in `deformation` and label `marker`s in `deformationLabels` |
+| GPS stations | Unit, visible stations, selected station, velocity arrow setting and, while the arrows are shown, `view.settled` | `circle`s in `gpsStations` and `gpsSelected`, arrow `polyline`s in `gpsArrows` |
+| Deformation | Unit, the two render flags (deformation map, deformation labels), deformation model outputs, color method and, while the labels are shown, `view.settled.zoom` | `polygon`s in `deformation` and label `marker`s in `deformationLabels` |
 
 Specifics to preserve:
 
@@ -583,27 +632,29 @@ Specifics to preserve:
   order, including any that are empty.
 - **Tephra markers.** The volcano marker is first in the array. The volcano position and the
   cities come from the tephra store, where programs can change them; only the extra markers come
-  from the scenario data.
+  from the scenario data. City and sample location names are escaped before they go into an
+  icon's HTML.
 - **GPS stations.** The existing colors, radius 7 and weight 2, or radius 9 and weight 3 with the
   darker stroke when selected. Arrow length is scaled from meters per pixel so that arrows keep a
   consistent length on screen, which makes the arrows depend on the whole settled view, not only
   its zoom.
-- **Deformation.** Nothing is drawn unless one of the two render flags is on. The triangles and
-  their colors need the deformation map flag; the labels need the labels flag.
+- **Deformation.** Nothing is drawn unless one of the two render flags is on. With the deformation
+  map flag, the triangles are filled with their colors. With only the labels flag, they are drawn
+  as dark outlines with no fill, as today. The labels need the labels flag.
 - **Velocity arrow scale.** Today the GPS layer also renders a small legend, a bar labeled
   "25mm/year" whose pixel width is computed from the map. It is an HTML element, not a shape. It
   becomes a small React observer component, shown while velocity arrows are shown, that reads the
-  settled view, `latLngToLayerPoint` and `metersPerPixel` from the `GeoCodeMap`. Today it is
-  inside the Leaflet container, and its CSS offsets are measured from there. `MapComponent`
-  keeps rendering it as a child of the map (react-leaflet's until step 6, then the host
-  component's), so its position and style don't change.
+  settled view. Its width comes from a pure function kept beside the one for the arrows, so the
+  two can't drift apart. Today it is inside the Leaflet container, and its CSS offsets are
+  measured from there. `MapComponent` keeps rendering it as a child of the map (react-leaflet's
+  until step 6, then the host component's), so its position and style don't change.
 - **Volcano popup.** The volcano marker's popup holds placeholder text today. Whether to keep it is
   an open product question; until it is answered, keep the marker and drop the popup.
 
 ### Tool manager and tools
 
 ```ts
-function startToolManager(map: GeoCodeMap, stores: IStore): () => void
+function startToolManager(map: IGeoCodeMap, stores: IStore): () => void
 
 interface MapTool {
   activate(context: ToolContext): void
@@ -611,21 +662,22 @@ interface MapTool {
 }
 
 interface ToolContext {
-  map: GeoCodeMap
+  map: IGeoCodeMap
   stores: IStore
   layer: ShapeLayer                       // the tools layer
   holdMap(options?: { cursor?: string }): () => void
-  onPointerEvent: GeoCodeMap["onPointerEvent"]   // the same call, tracked by the manager
+  onPointerEvent: IGeoCodeMap["onPointerEvent"]  // the same call, tracked by the manager
 }
 ```
 
 - The manager runs one reaction over a single computed value, the active tool: ruler,
   cross-section, lat/long point, lat/long region or none, derived from the store's existing flags.
-  The ruler and cross-section apply only in Tephra.
+  The ruler and cross-section apply only in Tephra. The point and region tools apply in both
+  units.
 - On every change it deactivates the old tool, then activates the new one.
 - **Holding the map.** A tool calls `holdMap` to suspend map dragging and, optionally, set a
-  cursor. It returns a function that releases the hold and clears that cursor. A tool holds the
-  map at most once at a time.
+  cursor. It returns a function that releases the hold and clears that cursor. A tool has one
+  hold at a time: holding the map again replaces the hold it has.
 - **Pointer events.** A tool subscribes through the context's `onPointerEvent`, not the map's.
 - **The manager owns all of it.** On deactivation it releases any hold the tool left, removes any
   pointer listener the tool left, clears the cursor and clears the `tools` layer. A tool can
@@ -638,6 +690,12 @@ interface ToolContext {
 - A tool draws by calling `set` on the `tools` layer from a reaction over its own coordinates.
   The point and region tools' reactions also read `view.settled`: each label flips to stay inside
   the map, which depends on the view's bounds and on `latLngToContainerPoint`.
+- **Point and region labels.**
+  - Nothing is drawn until the point or the region has been placed. Today the labels sit at
+    latitude and longitude 0, off the map, until then.
+  - The labels show signed numbers, which is the form the blocks take, so the letter after a
+    latitude is always N and the letter after a longitude is always E. Today's labels show W
+    after the latitude and N after the longitude.
 - Endpoint markers are `marker` specs with `draggable` and `onDrag`, which write the new position
   to wherever that tool's coordinates live. Today the ruler's and cross-section's drag handlers
   never run, because they are registered under an event name Leaflet doesn't fire; this design
@@ -679,22 +737,34 @@ remain still need that re-render to pick up new bounds and zoom. `MapComponent` 
 **Step 6.** `MapComponent` renders `CCMapHost` in place of react-leaflet's map, with the class name
 `map`, which GeoCode's CSS and Cypress tests select, and with Leaflet options equal to today's
 props: scroll-wheel and double-click zoom on, zoom and attribution controls on, max-bounds
-viscosity 1, ease linearity 0.35.
+viscosity 1, ease linearity 0.35. The first view and the limits in those options come from
+`scenarioMapState`. The base map is the host's `baseMap` prop, `esriBaseMaps.topo`.
 
-- When `onMap` delivers the map, `MapComponent` builds the `GeoCodeMap`, calls `startMap`, starts
-  a reaction that calls `applyScenario` (over the unit, the scenario and, in Tephra, the store's
-  volcano position), sets the base map to `esriBaseMaps.topo` and adds the scale control.
+- When `onMap` delivers the map, `MapComponent` builds the `GeoCodeMap`, adds the scale control,
+  calls `startMap` and starts a reaction that calls `applyScenario` with `scenarioMapState` (over
+  the unit, the scenario and, in Tephra, the store's volcano position).
+- That reaction takes the stores from a variable set outside it. See
+  [Behavior to preserve](#behavior-to-preserve).
 - When `onMap` delivers `null`, it disposes that reaction and `startMap`, destroys the
   `GeoCodeMap` and clears its observable field. The host then destroys the map.
-- It imports `cc-map.css`. Check that the attribution line doesn't collide with the tool buttons
-  at the bottom right of the map.
+- It imports `cc-map.css`. The tool buttons lie over the bottom edge of the map, where the
+  attribution line goes, so rules in `map-component.css` fit the two together:
+  - The attribution is one line along the map's bottom edge, with no margin, and the tool buttons
+    move up to sit just above it.
+  - While the attribution is hovered or has the focus, it grows upward to show all of its text,
+    and the tool buttons are hidden to make way for it. This uses the CSS `:has` selector. In a
+    browser without it, the text grows under the buttons.
 
 **Leaflet's stylesheet.** `MapComponent` keeps importing `leaflet/dist/leaflet.css` at every step.
 
 **The ESLint rule.** From step 1, `no-restricted-imports` forbids importing the `leaflet` and
 `react-leaflet` modules, with an explicit list of files still allowed. It names the modules
 exactly, so the stylesheet import above is not caught. Each step removes its files from the
-list. After step 6 the only exceptions are `src/map/geocode-map.ts` and `src/map/shape-layer.ts`.
+list. After step 6 the exceptions are:
+
+- `src/map/geocode-map.ts` and `src/map/shape-layer.ts`.
+- The test files and `src/map/test-utils.ts`, which create real Leaflet maps.
+- `src/components/icons.ts`, for as long as it holds the risk diamonds' icon.
 
 ### Steps
 
@@ -708,14 +778,16 @@ Each step is its own pull request and leaves the app working.
 | 3 | The Tephra markers layer; its icon functions return icon specs | Inline marker JSX in `MapComponent` | Markers, icons and name popups |
 | 4 | The GPS stations and deformation layers; the deformation label icon returns an icon spec | Their two react-leaflet components | Station selection and stacking; arrows across zooms; deformation labels update on zoom after switching units several times |
 | 5 | The tool manager and four tools; their icon functions return icon specs | The four draw-layer components; `MapComponent`'s dragging prop and region click handler; the Cypress helper that draws a cross-section with mouse events, which nothing calls | Each tool draws, including a cross-section and a ruler line started on top of the tephra, and a point and a region placed over the Seismic deformation triangles; the map doesn't pan while drawing and pans again afterward; endpoint dragging updates lines and measurements |
-| 6 | `CCMapHost`, `applyScenario`, base map with attribution, scale control | react-leaflet and its types; the remaining ESLint exceptions; the `dependencies-notes.md` entries | Everything above, plus attribution and re-centering; after switching units in either direction, the map is centered on the new scenario with that scenario's zoom limits, including a switch from Seismic to Tephra made while zoomed in past Tephra's maximum (zoom 11 or 12) |
+| 6 | `CCMapHost`, `applyScenario`, base map with attribution, scale control | react-leaflet and its types; the ESLint exceptions for files that used react-leaflet; the `dependencies-notes.md` entries | Everything above, plus attribution and re-centering; after switching units in either direction, the map is centered on the new scenario with that scenario's zoom limits, including a switch from Seismic to Tephra made while zoomed in past Tephra's maximum (zoom 11 or 12) |
 
 Steps 3 and 4 may share a pull request. Step 5 needs only step 1, so it can land before or after
 steps 2 to 4.
 
 ### Problems the migration fixes
 
-All found by reading the code; none has been measured.
+All found by reading the code. The prototype has since measured the first, and showed three more
+in a browser: the dead drag handlers, the missing attribution and the Seismic map's opening
+position.
 
 | Problem today | Fixed in | How |
 |---|---|---|
@@ -725,16 +797,36 @@ All found by reading the code; none has been measured.
 | The deformation layer adds a zoom listener that is never removed | Step 4 | It reacts to `view.settled.zoom` |
 | The GPS layer calls back into the map component during its own render | Step 4 | It reads the map class |
 | Dragging, cursor and pointer listeners have several owners | Step 5 | The tool manager |
+| A town and a sample location with the same name share one cached icon, so one takes the other's style | Step 3 | The shape layer builds each marker's icon from its own spec |
+| The lat/long point and region labels show W after the latitude and N after the longitude | Step 5 | The labels show N and E |
 | GeoCode shows no attribution for its base map | Step 6 | `esriBaseMaps.topo` |
+| The Seismic map opens at the southern edge of its bounds, not on its scenario's center | Step 6 | The map is created with its scenario's view, and `applyScenario` keeps it there |
 | Switching from Seismic to Tephra leaves the map at the edge of its bounds | Step 6 | `applyScenario` sets the limits and the view so that Leaflet has nothing to correct |
 | A map keeps the zoom limits of the unit it was created in | Step 6 | `applyScenario` sets the zoom limits on every unit change |
 
 Step 1 alone isn't expected to change how fast the map feels. The contours must recompute when the
 view changes, whether a `forceUpdate` or the observable view triggers it.
 
+**The first problem, measured.** The prototype ran a simulated cross-section drag of 30 mouse
+moves after an eruption, on a development build, before and after step 2.
+
+| For one 30-move drag | Before step 2 | After step 2 |
+|---|---|---|
+| Contour recalculations | 31 or 32 | 0 |
+| Median time for a move | 338 to 349 ms | 1.1 to 1.6 ms |
+| `MapComponent` renders | 31 or 32 | 31 or 32 |
+
+After step 2 the contours recalculate once for a pan, once for a zoom and once for a change to an
+eruption input. A production build is faster, but the number of recalculations is the same. The
+renders that remain are the second problem in the table, which step 5 fixes.
+
 Other intended changes, each explained where it is specified:
 
 - The volcano marker loses its placeholder popup (Layers).
+- City and sample location names are shown as text. Today a name goes into its label as HTML
+  (Layers).
+- The point and region tools draw nothing until a point or a region has been placed (Tool manager
+  and tools).
 - A map click in region mode no longer writes the cross-section's first point (Tool manager and
   tools).
 - The Seismic shapes keep one stacking order (`GeoCodeMap`).
@@ -745,6 +837,11 @@ Other intended changes, each explained where it is specified:
 - **The map can exist before the unit is known.** With `unit=Seismic` in the URL, the map must open
   on the western US at zoom 6.
 - **Never read another component's state during an observer's render.** mobx-react forbids it.
+- **Never read a component's props inside a reaction.** mobx-react forbids that too, and
+  `MapComponent` gets its stores from its props. The reaction catches the error, and one that
+  runs at once still calls its effect, with `undefined`. In the prototype that left the map not
+  following a change of unit, and no existing test noticed. Read the stores into a variable
+  first, and give the reaction that.
 - **Two quirks stay until step 6, and are fixed there.** Both come from how react-leaflet 2 applies
   props, so steps 1 to 5 leave them alone:
   - Switching from Seismic back to Tephra leaves the map at the edge of its bounds, not on the
@@ -757,8 +854,8 @@ Other intended changes, each explained where it is specified:
 
   `applyScenario` fixes both: after a switch the map is centered on the new scenario at its
   initial zoom, within that scenario's limits.
-- **Check the cross-section in a production build.** The development build of @pixi/react crashes
-  under React 17 when the cross-section chart mounts, which predates this work.
+- **Check the cross-section by hand.** Its chart reads the tool's points from the store. The
+  Cypress spec for it is skipped where the browser has no WebGL, as in CI.
 - **Leaflet's DOM, class names and drawing order.** `cypress/support/elements/Map.js` and
   `ConditionsTab.js` select Leaflet elements, and `src/css/map-component.css` styles them. Two
   specs go further:
@@ -766,21 +863,28 @@ Other intended changes, each explained where it is specified:
     the last such path. So the contour bands stay interactive, all seven are added in threshold
     order even when empty, and the contour function's output must not change.
   - They take the first marker image to be the volcano. So the volcano marker is added first.
+  - They find GeoCode's layers by the class names of their panes, such as
+    `leaflet-geocode-markers-pane`. So the layer names in `GeoCodeMap`'s table don't change.
 
 ### Testing GeoCode's side
 
 - **Pure functions** (contours, marker specs, station specs, arrow geometry, deformation specs):
   Jest, inputs to specs, no map.
 - **Shape layer:** Jest with a real Leaflet map in jsdom. Add, update in place, remove, kind change,
-  icon caching, and no position update for a marker mid-drag.
-- **Layers:** Jest with a fake `GeoCodeMap` whose shape layers record `set` calls. Change one input
+  order, and no position update for a marker mid-drag. Leaflet decides when it loads whether the
+  browser can draw SVG, by looking for a method that jsdom lacks, and otherwise draws paths on a
+  canvas, which jsdom can't do. These tests stub that method before they import Leaflet.
+- **Layers:** Jest with the fake map, whose shape layers record `set` calls and whose settled view
+  a test can change. Change one input
   and assert one recalculation; change an unrelated store value and assert none; start a layer
   with its inputs already set and assert that it draws.
-- **Tool manager:** Jest with the fake map. Switching tools releases the previous tool's hold and
+- **Tool manager and tools:** Jest with the fake map, which also records holds and the cursor and
+  lets a test fire pointer events. Switching tools releases the previous tool's hold and
   pointer listeners; deactivating restores dragging and the cursor; starting with a tool already
   selected activates it.
 - **Cypress:** the existing specs must pass at every step, run against a dev server started for the
-  purpose.
+  purpose. The migration adds a spec for the markers (step 3), the Seismic layers (step 4), the
+  four tools (step 5), and the view and limits across units and scenarios (step 6).
 - **By hand:** the checks in the Steps table, in both the Tephra and Seismic units.
 
 ## Left to the builder
@@ -788,7 +892,6 @@ Other intended changes, each explained where it is specified:
 - cc-map's build tool and repository scaffolding, within the constraints above.
 - Method names and option shapes where this document gives a sketch, as long as the listed
   capabilities are all present and plain types are used throughout.
-- How `GeoCodeMap` and the fake used in tests share an interface.
 - How much of the switch to cc-map's plain types in `icons.ts` and the pixi cross-section lands in
   step 1, beyond `coordinateSpaceConversion.ts`, versus the step that moves the code using them.
 - Leftovers in `MapComponent` that nothing uses, to remove in step 1. Confirm each with a search
