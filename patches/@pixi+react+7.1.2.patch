@@ -1,0 +1,22 @@
+diff --git a/node_modules/@pixi/react/dist/index.es-dev.js b/node_modules/@pixi/react/dist/index.es-dev.js
+index 7dd48c4..d63ce34 100644
+--- a/node_modules/@pixi/react/dist/index.es-dev.js
++++ b/node_modules/@pixi/react/dist/index.es-dev.js
+@@ -18825,7 +18825,7 @@ function requireReactReconciler_development () {
+ 	  };
+ 	}
+ 
+-	var ReactCurrentActQueue = ReactSharedInternals.ReactCurrentActQueue;
++	var ReactCurrentActQueue = ReactSharedInternals.ReactCurrentActQueue || { current: null, isBatchingLegacy: false, didScheduleLegacyUpdate: false };
+ 	function isLegacyActEnvironment(fiber) {
+ 	  {
+ 	    // Legacy mode. We preserve the behavior of React 17's act. It assumes an
+@@ -18857,7 +18857,7 @@ function requireReactReconciler_development () {
+ 	var ReactCurrentDispatcher$2 = ReactSharedInternals.ReactCurrentDispatcher,
+ 	    ReactCurrentOwner$2 = ReactSharedInternals.ReactCurrentOwner,
+ 	    ReactCurrentBatchConfig$2 = ReactSharedInternals.ReactCurrentBatchConfig,
+-	    ReactCurrentActQueue$1 = ReactSharedInternals.ReactCurrentActQueue;
++	    ReactCurrentActQueue$1 = ReactSharedInternals.ReactCurrentActQueue || { current: null, isBatchingLegacy: false, didScheduleLegacyUpdate: false };
+ 	var NoContext =
+ 	/*             */
+ 	0;
