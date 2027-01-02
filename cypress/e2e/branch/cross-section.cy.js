@@ -10,8 +10,16 @@ const rightPanel = new RightPanel;
 const controlsTab = new ControlsTab;
 const map = new Map;
 
+// The chart is drawn by Pixi, which needs WebGL.
+function hasWebGL() {
+  const canvas = document.createElement("canvas");
+  return !!(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+}
+
 context("Cross Section tab", () => {
-  before(() => {
+  before(function () {
+    if (!hasWebGL()) this.skip();
+
     cy.visit("");
     modelOptions.getModelOptionsMenu().click();
     modelOptions.getShowControlsOption().click();
@@ -22,8 +30,7 @@ context("Cross Section tab", () => {
     rightPanel.getCrossSectionTab().click();
   });
 
-  // The chart is drawn by Pixi. Mounting it once threw in a development build, which took the
-  // whole page down with it.
+  // Mounting the chart once threw in a development build, which took the whole page down with it.
   it("shows the tephra thickness chart when the cross-section is turned on", () => {
     map.getDrawCrossSectionLineButtonOff().click();
     cy.get("[data-test=tephra-thickness-cross-section-container]").should("be.visible").find("canvas").should("exist");
