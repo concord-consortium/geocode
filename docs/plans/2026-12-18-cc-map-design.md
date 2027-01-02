@@ -108,7 +108,7 @@ what the prototype showed say so.
 | How to get off react-leaflet | A shared MIT library, cc-map, used by both apps | **Upgrade react-leaflet**: needs React 18 first and takes on the Hippocratic License. **Keep or fork react-leaflet 2** (MIT): keeps the JSX-layer model that causes GeoCode's re-render problems, and does nothing for CODAP. **A GeoCode-only wrapper**: CODAP would write the same code again. **A like-for-like replacement** with react-leaflet's component API: the shortest path, but it keeps the JSX-layer model and gives the apps nothing they don't have today. **Another map engine**: far more work, no benefit asked for |
 | What cc-map's view state covers | Mirror only: center, zoom, bounds, size and the moving and zooming flags, live and settled | **Also take CODAP's `adjustMapView`** and its "has Leaflet finished?" tracking. Rejected for now because its timing heuristics exist to serve CODAP's undo coalescing. Revisit if GeoCode turns out to need the same tracking; it would move in as configuration |
 | How much of Leaflet's map API cc-map wraps | The operations most clients of such a library would use: view changes, limits, conversions, interactions, panes, base map, pointer events | **Wrap nothing**: every app keeps calling Leaflet for routine work, so coupling isn't reduced. **Wrap everything**: a large API with no second user for most of it |
-| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that draws with the Leaflet library | **Keyed shape layers in cc-map**: GeoCode is the only app scheduled to use them, so the API would be designed around one app. Other Concord apps draw markers, polylines and polygons through react-leaflet and would be natural clients if they moved to cc-map, so GeoCode's layer code is written against cc-map's map object and can move later |
+| Where shapes live | In the apps. GeoCode's map class owns its shape layers, and the two files that implement them are the only GeoCode code that draws with the Leaflet library | **Keyed shape layers in cc-map**: GeoCode is the only app scheduled to use them, so the API would be designed around one app. Other Concord apps draw polylines and polygons through react-leaflet and could share a path layer if they moved to cc-map, so GeoCode's layer code is written against a Leaflet map and a pane name, and can move later. See [Later extensions](#later-extensions) |
 | A reusable overlay layer for canvases and elements an app draws over the map | Later extension, and the first one to build | **In the first version**: GeoCode doesn't need it, and adopting it changes how an app renders, which is separate work. Several Concord apps have each built their own, so it is the most widely shared need after the core |
 | Base map definitions | cc-map ships Esri's oceans, topo and streets definitions (URL and attribution text) | **Each app keeps its own**: both apps use the same World Topo Map service, and the attribution text must match what the service reports |
 | GeoCode's layers | Plain functions that take the map and the stores and return a dispose function | **React components that render nothing**: needs React to test, and invites reading component state during render |
@@ -428,9 +428,31 @@ These are not in the first version. The first version must not make them harder.
 - **Change-completion tracking.** CODAP's `adjustMapView` debounces and times out to decide when
   Leaflet has finished responding to a programmatic change. If a second client needs that, it moves
   into cc-map with its delays as configuration.
-- **Shape layers.** GeoCode's keyed shape layers (below) could move into cc-map if another client
-  wants them. The hurricane model, the seismic explorer and dst all draw markers, polylines or
-  polygons through react-leaflet components today.
+- **A path layer.** GeoCode's keyed shape layers (below) could move into cc-map, as an entry point
+  of their own, if another client wants them. A reading of the hurricane model and the seismic
+  explorer says that what the apps share is the paths, not the markers:
+  - *Paths fit.* The hurricane model's tracks, regions and landfall rectangles are polylines and
+    polygons keyed by run or segment, and its track component already works to keep React from
+    redrawing the whole track on each frame. The seismic explorer's cross-section tool is the one
+    GeoCode's descends from, and would fit almost as it is.
+  - *Paths need more options first:* a CSS class on a path, hover events, whether a path's mouse
+    events bubble to the map, a rectangle kind, and a pane for each shape in place of one for the
+    layer.
+  - *Markers differ in each app.* GeoCode's icons are HTML strings, patched in place. Every marker
+    in the hurricane model holds React content. The seismic explorer builds Leaflet markers
+    itself, with a rotation plugin, HTML popups and copies that wrap around the world. One marker
+    spec would not serve all three.
+  - *The seismic explorer gains little.* Apart from the cross-section tool, its layers already
+    build Leaflet layers directly and use react-leaflet only as a base class.
+
+  So the shape layer stays in GeoCode until a second app is scheduled to move, and the path
+  layer is designed then, against both.
+- **A marker with React content.** A component in the React entry point that puts a Leaflet marker
+  on the map and renders its children into the marker's element. The hurricane model has one,
+  built on react-leaflet's marker, and uses it for all six kinds of marker it draws. Two of them
+  hold controls, a slider and the buttons that adjust a region's temperature, which an icon made
+  of an HTML string can't carry. Its hurricane marker also moves itself during a drag, to stay
+  inside a region, so the component needs to give a drag handler the marker's position to change.
 
 ## Part 2: GeoCode's migration
 
